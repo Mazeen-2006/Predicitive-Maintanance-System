@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>My jobs</h1>
+    <p class="muted" style="margin:0;">Active work orders assigned to you, soonest first</p>
+  </div>
+</div>
+
+{% if not jobs %}
+  <div class="card empty-state">
+    <p style="margin:0 0 0.5rem 0; font-weight:600;">No active jobs right now.</p>
+    <p class="muted" style="margin:0;">New assignments will appear here and in your Alerts tab.</p>
+  </div>
+{% else %}
+  <div class="grid-cards">
+    {% for j in jobs %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+          <strong>Machine #{{ j.machine_id }} ({{ j.machine_model }})</strong>
+          {% if j.status == 'in_progress' %}
+            <span class="badge badge-warn">In progress</span>
+          {% else %}
+            <span class="badge badge-neutral">Scheduled</span>
+          {% endif %}
+        </div>
+
+        <div class="kv-list" style="margin-bottom:0.85rem;">
+          <div class="kv-item">
+            <div class="kv-label">Component (est.)</div>
+            <div class="kv-value">{{ j.component or '—' }}</div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Risk score</div>
+            <div class="kv-value">
+              {{ j.risk_score | fmt_pct }}
+              {% if j.risk_score is not none and j.risk_score >= 0.7 %}
+                <span class="badge badge-high">High risk</span>
+              {% endif %}
+            </div>
+          </div>
+          <div class="kv-item">
+            <div class="kv-label">Planned time</div>
+            <div class="kv-value" style="font-size:0.9rem;">{{ j.scheduled_start | fmt_dt }}</div>
+          </div>
+        </div>
+
+        <a href="/tech/jobs/{{ j.schedule_id }}" class="btn btn-primary btn-block">Open job</a>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+<div class="source-label">Source: MySQL view <code>v_my_jobs</code></div>
+{% endblock %}

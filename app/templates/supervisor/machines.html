@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Machines</h1>
+    <p class="muted" style="margin:0;">100-machine fleet health, thresholds, and maintenance status</p>
+  </div>
+  {% if as_of %}
+    <span class="as-of-pill">Data as of {{ as_of }}</span>
+  {% endif %}
+</div>
+
+<div class="card">
+  <form method="get" action="/machines" class="filter-bar">
+    <div class="form-group">
+      <label for="q">Search machine # or model</label>
+      <input id="q" name="q" type="text" value="{{ q }}" placeholder="e.g. 15 or model2">
+    </div>
+    <div class="form-group">
+      <label for="model">Model</label>
+      <select id="model" name="model">
+        <option value="">All models</option>
+        {% for mod in models_list %}
+          <option value="{{ mod }}" {% if model_filter == mod %}selected{% endif %}>{{ mod }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="/machines" class="btn btn-secondary">Reset</a>
+  </form>
+</div>
+
+<div class="card">
+  {% if not machines %}
+    <div class="empty-state">No machines match your filter.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Machine</th>
+            <th>Model</th>
+            <th>Age</th>
+            <th>Latest risk</th>
+            <th>Threshold</th>
+            <th>Flag</th>
+            <th>Open alerts</th>
+            <th>Last maintenance</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in machines %}
+          <tr>
+            <td><strong>#{{ m.machine_id }}</strong></td>
+            <td>{{ m.model }}</td>
+            <td>{{ m.age }} yr</td>
+            <td>{{ m.risk_score | fmt_pct }}</td>
+            <td>{{ m.computed_threshold | fmt_pct }}</td>
+            <td>
+              {% if m.flagged %}
+                <span class="badge badge-high">High risk</span>
+              {% else %}
+                <span class="badge badge-ok">Normal</span>
+              {% endif %}
+            </td>
+            <td>{{ m.open_alerts }}</td>
+            <td>{{ m.last_maintenance | fmt_dt }}</td>
+            <td><a href="/machines/{{ m.machine_id }}" class="btn btn-secondary btn-sm">Details</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  <div class="source-label">Source: MySQL view <code>v_machine_overview</code> joined with MongoDB <code>predictions</code></div>
+</div>
+{% endblock %}

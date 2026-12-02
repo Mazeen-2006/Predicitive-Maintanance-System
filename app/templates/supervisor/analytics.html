@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Analytics</h1>
+    <p class="muted" style="margin:0;">Operational accuracy (MySQL) and fleet sensor & risk intelligence (MongoDB)</p>
+  </div>
+  {% if as_of %}
+    <span class="as-of-pill">Data as of {{ as_of }}</span>
+  {% endif %}
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">A1. Alert Accuracy</h2>
+    {% if not a1_chart.labels %}
+      <div class="empty-state">No completed jobs yet.</div>
+    {% else %}
+      <div class="chart-box"><canvas id="a1Chart"></canvas></div>
+      <div class="takeaway">{{ a1_pct }}% of {{ a1_total }} completed jobs confirmed a real fault.</div>
+    {% endif %}
+    <div class="source-label">Source: MySQL table <code>maintenance_schedule</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">A2. Accuracy by Machine Model</h2>
+    {% if not a2_rows %}
+      <div class="empty-state">No completed jobs yet.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Model</th><th>Total</th><th>Fault confirmed</th><th>No fault</th><th>Failed already</th></tr></thead>
+          <tbody>
+            {% for r in a2_rows %}
+            <tr>
+              <td><strong>{{ r.model }}</strong></td>
+              <td>{{ r.total_completed }}</td>
+              <td>{{ r.fault_confirmed }}</td>
+              <td>{{ r.no_fault_found }}</td>
+              <td>{{ r.failed_already }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="takeaway">Compares alert confirmation rates across machine models.</div>
+    {% endif %}
+    <div class="source-label">Source: MySQL tables <code>maintenance_schedule</code>, <code>alerts</code>, <code>machines</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">A3. Avg Resolution Time (Hours)</h2>
+    {% if not a3_rows %}
+      <div class="empty-state">No completed jobs yet.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Component</th><th>Completed</th><th>Avg hours</th></tr></thead>
+          <tbody>
+            {% for r in a3_rows %}
+            <tr>
+              <td><strong>{{ r.component_id }}</strong></td>
+              <td>{{ r.cnt }}</td>
+              <td>{{ r.avg_hours }} h</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="takeaway">Overall average time from alert creation to job completion: <strong>{{ a3_overall }} hours</strong>.</div>
+    {% endif %}
+    <div class="source-label">Source: MySQL tables <code>alerts</code>, <code>maintenance_schedule</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">A4. Technician Workload</h2>
+    <div class="chart-box"><canvas id="a4Chart"></canvas></div>
+    <div class="takeaway">Completed maintenance jobs per technician.</div>
+    <div class="source-label">Source: MySQL tables <code>users</code>, <code>maintenance_schedule</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">A5. Alerts per Day</h2>
+    {% if not a5_chart.labels %}
+      <div class="empty-state">No alerts recorded.</div>
+    {% else %}
+      <div class="chart-box"><canvas id="a5Chart"></canvas></div>
+      <div class="takeaway">Daily volume of generated machine alerts.</div>
+    {% endif %}
+    <div class="source-label">Source: MySQL table <code>alerts</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">A6. Components at or Below Reorder Level</h2>
+    {% if not a6_rows %}
+      <div class="empty-state" style="padding:1.5rem;">All spare parts are above reorder level.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Component</th><th>Available</th><th>Reorder level</th></tr></thead>
+          <tbody>
+            {% for r in a6_rows %}
+            <tr>
+              <td><strong>{{ r.component_id }}</strong> ({{ r.component_name }})</td>
+              <td><span class="badge badge-high">{{ r.quantity_available }}</span></td>
+              <td>{{ r.reorder_level }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="takeaway">{{ a6_rows | length }} component(s) need restocking.</div>
+    {% endif %}
+    <div class="source-label">Source: MySQL table <code>spare_parts_inventory</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">B1. Fleet Risk Distribution (Latest Prediction)</h2>
+    <div class="chart-box"><canvas id="b1Chart"></canvas></div>
+    <div class="takeaway">Distribution of latest machine risk scores across 4 risk bands.</div>
+    <div class="source-label">Source: MongoDB <code>$bucket</code> pipeline on <code>predictions</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">B2. Top 5 Machines with Rising Vibration</h2>
+    {% if not b2.rows %}
+      <div class="empty-state">Insufficient telemetry data.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Machine</th><th>Prior 7d avg</th><th>Last 7d avg</th><th>Change</th></tr></thead>
+          <tbody>
+            {% for r in b2.rows %}
+            <tr>
+              <td><a href="/machines/{{ r.machine_id }}"><strong>Machine #{{ r.machine_id }}</strong></a></td>
+              <td>{{ r.prior }}</td>
+              <td>{{ r.recent }}</td>
+              <td><span class="badge {% if r.delta > 0 %}badge-warn{% else %}badge-ok{% endif %}">{{ '+' if r.delta > 0 else '' }}{{ r.delta }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="takeaway">Compares last 7 days of telemetry against the preceding 7 days.</div>
+    {% endif %}
+    <div class="source-label">Source: MongoDB <code>$group</code> + <code>$arrayToObject</code> pipeline on <code>telemetry</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">B3. Fleet-Wide Daily Sensor Averages (30d)</h2>
+    {% if not b3.labels %}
+      <div class="empty-state">No telemetry available.</div>
+    {% else %}
+      <div class="chart-box"><canvas id="b3Chart"></canvas></div>
+      <div class="takeaway">Daily fleet-wide mean sensor readings over the last 30 days of data.</div>
+    {% endif %}
+    <div class="source-label">Source: MongoDB aggregation pipeline on <code>telemetry</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">B4. Predictions per Day &amp; % Flagged</h2>
+    {% if not b4.labels %}
+      <div class="empty-state">No predictions available.</div>
+    {% else %}
+      <div class="chart-box"><canvas id="b4Chart"></canvas></div>
+      <div class="takeaway">Percentage of daily predictions exceeding each machine's threshold.</div>
+    {% endif %}
+    <div class="source-label">Source: MongoDB aggregation pipeline on <code>predictions</code></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    const a1 = {{ a1_chart | tojson }};
+    if (a1.labels && a1.labels.length) {
+      renderDoughnutChart("a1Chart", a1.labels, a1.values, ["#15803d", "#b45309", "#b91c1c"]);
+    }
+
+    const a4 = {{ a4_chart | tojson }};
+    renderBarChart("a4Chart", a4.labels, [{ label: "Completed jobs", data: a4.values, backgroundColor: "#0f766e", borderRadius: 4 }], "Jobs");
+
+    const a5 = {{ a5_chart | tojson }};
+    if (a5.labels && a5.labels.length) {
+      renderLineChart("a5Chart", a5.labels, [{ label: "Alerts", data: a5.values, borderColor: "#b91c1c", tension: 0.2 }], "Count");
+    }
+
+    const b1 = {{ b1 | tojson }};
+    renderBarChart("b1Chart", b1.labels, [{ label: "Machines", data: b1.counts, backgroundColor: ["#15803d", "#0f766e", "#b45309", "#b91c1c"], borderRadius: 4 }], "Machines");
+
+    const b3 = {{ b3 | tojson }};
+    if (b3.labels && b3.labels.length) {
+      renderLineChart("b3Chart", b3.labels, [
+        { label: "Vibration", data: b3.vibration, borderColor: "#0f766e", pointRadius: 0 },
+        { label: "Pressure", data: b3.pressure, borderColor: "#b45309", pointRadius: 0 },
+        { label: "Volt", data: b3.volt, borderColor: "#0369a1", pointRadius: 0 }
+      ], "Sensor avg");
+    }
+
+    const b4 = {{ b4 | tojson }};
+    if (b4.labels && b4.labels.length) {
+      renderLineChart("b4Chart", b4.labels, [
+        { label: "% above threshold", data: b4.pct_flagged, borderColor: "#b91c1c", tension: 0.2 }
+      ], "% flagged");
+    }
+  });
+</script>
+{% endblock %}

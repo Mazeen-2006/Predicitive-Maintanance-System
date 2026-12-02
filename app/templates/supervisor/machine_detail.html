@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Machine #{{ machine.machine_id }} ({{ machine.model }})</h1>
+    <p class="muted" style="margin:0;">Age {{ machine.age }} yr · Alert threshold {{ machine.computed_threshold | fmt_pct }}</p>
+  </div>
+  <div style="display:flex; gap:0.5rem; align-items:center;">
+    {% if as_of %}
+      <span class="as-of-pill">Data as of {{ as_of }}</span>
+    {% endif %}
+    <a href="/machines" class="btn btn-secondary btn-sm">All machines</a>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Model</div>
+    <div class="kpi-value" style="font-size:1.3rem;">{{ machine.model }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Age</div>
+    <div class="kpi-value" style="font-size:1.3rem;">{{ machine.age }} yr</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Threshold</div>
+    <div class="kpi-value" style="font-size:1.3rem;">{{ machine.computed_threshold | fmt_pct }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">False alarm cost</div>
+    <div class="kpi-value" style="font-size:1.3rem;">${{ machine.false_alarm_cost }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Missed failure cost</div>
+    <div class="kpi-value" style="font-size:1.3rem;">${{ machine.missed_failure_cost }}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">Risk History (last 14 days of data)</h2>
+    {% if not risk_history.labels %}
+      <div class="empty-state" style="padding:1rem;">No prediction history available.</div>
+    {% else %}
+      <div class="chart-box"><canvas id="riskHistoryChart"></canvas></div>
+    {% endif %}
+    <div class="source-label">Source: MongoDB collection <code>predictions</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Error Counts (last 30 days of data)</h2>
+    {% if not error_counts.labels %}
+      <div class="empty-state" style="padding:1rem;">No errors recorded in the last 30 days.</div>
+    {% else %}
+      <div class="chart-box"><canvas id="errorCountsChart"></canvas></div>
+    {% endif %}
+    <div class="source-label">Source: MongoDB collection <code>errors</code></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">Voltage (last 7 days, hourly)</h2>
+    <div class="chart-box"><canvas id="voltChart"></canvas></div>
+    <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
+  </div>
+  <div class="card">
+    <h2 class="card-title">Rotation Speed (last 7 days, hourly)</h2>
+    <div class="chart-box"><canvas id="rotateChart"></canvas></div>
+    <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
+  </div>
+  <div class="card">
+    <h2 class="card-title">Pressure (last 7 days, hourly)</h2>
+    <div class="chart-box"><canvas id="pressureChart"></canvas></div>
+    <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
+  </div>
+  <div class="card">
+    <h2 class="card-title">Vibration (last 7 days, hourly)</h2>
+    <div class="chart-box"><canvas id="vibrationChart"></canvas></div>
+    <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">Open Alerts</h2>
+    {% if not open_alerts %}
+      <div class="empty-state" style="padding:1rem;">No open alerts for this machine.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Alert</th><th>Component</th><th>Risk</th><th>Status</th><th>Created</th></tr></thead>
+          <tbody>
+            {% for a in open_alerts %}
+            <tr>
+              <td><a href="/alerts/{{ a.alert_id }}">#{{ a.alert_id }}</a></td>
+              <td>{{ a.likely_component_id or '—' }}</td>
+              <td>{{ a.risk_score | fmt_pct }}</td>
+              <td><span class="badge badge-warn">{{ a.status | replace('_', ' ') | title }}</span></td>
+              <td>{{ a.created_at | fmt_dt }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+    <div class="source-label">Source: MySQL table <code>alerts</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Maintenance History</h2>
+    {% if not history %}
+      <div class="empty-state" style="padding:1rem;">No maintenance history recorded.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Component</th><th>Type</th><th>Failure</th></tr></thead>
+          <tbody>
+            {% for h in history %}
+            <tr>
+              <td>{{ h.event_time | fmt_dt }}</td>
+              <td>{{ h.component_id }}</td>
+              <td>{{ h.maintenance_type }}</td>
+              <td>{% if h.is_failure %}<span class="badge badge-high">Yes</span>{% else %}No{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+    <div class="source-label">Source: MySQL table <code>maintenance_log</code></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    const riskData = {{ risk_history | tojson }};
+    if (riskData.labels && riskData.labels.length) {
+      renderLineChart("riskHistoryChart", riskData.labels, [
+        { label: "Risk score", data: riskData.risk, borderColor: "#b91c1c", tension: 0.2, pointRadius: 0 },
+        { label: "Threshold", data: riskData.threshold, borderColor: "#0f766e", borderDash: [5, 5], pointRadius: 0 }
+      ], "Score");
+    }
+
+    const errData = {{ error_counts | tojson }};
+    if (errData.labels && errData.labels.length) {
+      renderBarChart("errorCountsChart", errData.labels, [
+        { label: "Errors", data: errData.counts, backgroundColor: "#b45309", borderRadius: 4 }
+      ], "Count");
+    }
+
+    const s = {{ sensor_trend | tojson }};
+    if (s.labels && s.labels.length) {
+      renderLineChart("voltChart", s.labels, [{ label: "Volt", data: s.volt, borderColor: "#0f766e", pointRadius: 0 }], "Volt");
+      renderLineChart("rotateChart", s.labels, [{ label: "Rotate", data: s.rotate, borderColor: "#0369a1", pointRadius: 0 }], "RPM");
+      renderLineChart("pressureChart", s.labels, [{ label: "Pressure", data: s.pressure, borderColor: "#b45309", pointRadius: 0 }], "Pressure");
+      renderLineChart("vibrationChart", s.labels, [{ label: "Vibration", data: s.vibration, borderColor: "#b91c1c", pointRadius: 0 }], "Vibration");
+    }
+  });
+</script>
+{% endblock %}

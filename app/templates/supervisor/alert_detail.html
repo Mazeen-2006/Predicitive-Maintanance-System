@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Alert #{{ alert.alert_id }} — Machine #{{ alert.machine_id }}</h1>
+    <p class="muted" style="margin:0;">{{ alert.model }} · Age {{ alert.age }} yr · Created {{ alert.created_at | fmt_dt }}</p>
+  </div>
+  <div style="display:flex; gap:0.5rem;">
+    <a href="/machines/{{ alert.machine_id }}" class="btn btn-secondary btn-sm">View machine</a>
+    <a href="/alerts" class="btn btn-secondary btn-sm">All alerts</a>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">Risk & Assignment</h2>
+    <div class="kv-list" style="margin-bottom:0.85rem;">
+      <div class="kv-item">
+        <div class="kv-label">Risk score</div>
+        <div class="kv-value">{{ alert.risk_score | fmt_pct }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Threshold</div>
+        <div class="kv-value">{{ alert.computed_threshold | fmt_pct }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Likely component (estimated)</div>
+        <div class="kv-value">{{ alert.likely_component_id or '—' }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Status</div>
+        <div class="kv-value">{{ alert.status | replace('_', ' ') | title }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Assigned technician</div>
+        <div class="kv-value">{{ alert.technician_name or 'Unassigned' }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Reserved part</div>
+        <div class="kv-value">{{ ('Part #' ~ alert.part_id) if alert.part_id else '—' }}</div>
+      </div>
+    </div>
+
+    {% if alert.status in ('open', 'acknowledged') %}
+    <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+      {% if alert.status == 'open' %}
+      <form method="post" action="/alerts/{{ alert.alert_id }}/acknowledge" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-secondary">Acknowledge</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/alerts/{{ alert.alert_id }}/book" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-primary">Book technician and part</button>
+      </form>
+    </div>
+    {% endif %}
+    <div class="source-label">Source: MySQL tables <code>alerts</code>, <code>maintenance_schedule</code>; procedure <code>book_maintenance</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">SHAP Feature Explanation</h2>
+    {% if not explanation %}
+      <div class="empty-state" style="padding:1rem;">No SHAP explanation stored for this alert.</div>
+    {% else %}
+      <div class="chart-box">
+        <canvas id="alertShapChart"></canvas>
+      </div>
+    {% endif %}
+    <div class="source-label">Source: MongoDB collection <code>predictions</code></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Status Timeline</h2>
+  {% if not timeline %}
+    <div class="empty-state" style="padding:1rem;">No audit events recorded.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>From</th>
+            <th>To</th>
+            <th>Changed by</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in timeline %}
+          <tr>
+            <td>{{ t.changed_at | fmt_dt }}</td>
+            <td>{{ t.old_status or '—' }}</td>
+            <td><span class="badge badge-neutral">{{ t.new_status | replace('_', ' ') | title }}</span></td>
+            <td>{{ t.changed_by }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  <div class="source-label">Source: MySQL table <code>alert_audit</code></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if explanation %}
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    renderShapChart("alertShapChart", {{ explanation | tojson }});
+  });
+</script>
+{% endif %}
+{% endblock %}

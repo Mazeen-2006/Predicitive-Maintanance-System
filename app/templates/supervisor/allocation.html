@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Allocation Board</h1>
+    <p class="muted" style="margin:0;">Automatic and manual matching of open alerts to certified technicians and spare parts</p>
+  </div>
+  <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+    <form method="post" action="/allocation/run" style="margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-primary">Run allocation now</button>
+    </form>
+    <form method="post" action="/allocation/toggle" style="margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-secondary">
+        Auto-worker: {{ 'ON (click to pause)' if worker_state.enabled else 'PAUSED (click to enable)' }}
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="board-grid" style="margin-bottom:1rem;">
+  <div class="board-col">
+    <h2 class="board-col-title">
+      <span>Waiting</span>
+      <span class="badge badge-high">{{ waiting | length }}</span>
+    </h2>
+    {% if not waiting %}
+      <p class="muted">No alerts waiting for allocation.</p>
+    {% else %}
+      {% for a in waiting %}
+      <div class="card" style="padding:0.85rem; margin-bottom:0.75rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <a href="/alerts/{{ a.alert_id }}"><strong>Alert #{{ a.alert_id }}</strong></a>
+          <span class="badge badge-high">{{ a.risk_score | fmt_pct }}</span>
+        </div>
+        <p style="margin:0.35rem 0;">Machine #{{ a.machine_id }} ({{ a.model }}) · Est. {{ a.likely_component_id or '—' }}</p>
+        {% set last_msg = worker_state.last_results.get(a.alert_id) %}
+        {% if last_msg %}
+          <p class="muted" style="margin:0; font-size:0.82rem;">Last result: <strong>{{ last_msg }}</strong></p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  <div class="board-col">
+    <h2 class="board-col-title">
+      <span>Scheduled / In progress</span>
+      <span class="badge badge-warn">{{ active | length }}</span>
+    </h2>
+    {% if not active %}
+      <p class="muted">No active scheduled jobs.</p>
+    {% else %}
+      {% for j in active %}
+      <div class="card" style="padding:0.85rem; margin-bottom:0.75rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <a href="/alerts/{{ j.alert_id }}"><strong>Alert #{{ j.alert_id }}</strong></a>
+          <span class="badge badge-warn">{{ j.status | replace('_', ' ') | title }}</span>
+        </div>
+        <p style="margin:0.35rem 0;">Machine #{{ j.machine_id }} · {{ j.likely_component_id or '—' }}</p>
+        <p class="muted" style="margin:0; font-size:0.84rem;">Tech: <strong>{{ j.technician }}</strong> · {{ j.scheduled_start | fmt_dt }}</p>
+      </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  <div class="board-col">
+    <h2 class="board-col-title">
+      <span>Completed recently</span>
+      <span class="badge badge-ok">{{ completed | length }}</span>
+    </h2>
+    {% if not completed %}
+      <p class="muted">No recently completed jobs.</p>
+    {% else %}
+      {% for c in completed %}
+      <div class="card" style="padding:0.85rem; margin-bottom:0.75rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <a href="/alerts/{{ c.alert_id }}"><strong>Alert #{{ c.alert_id }}</strong></a>
+          <span class="badge badge-ok">{{ c.outcome | replace('_', ' ') | title }}</span>
+        </div>
+        <p style="margin:0.35rem 0;">Machine #{{ c.machine_id }} · Tech: {{ c.technician }}</p>
+        <p class="muted" style="margin:0; font-size:0.84rem;">Finished {{ c.completed_at | fmt_dt }}</p>
+      </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Technician Availability & Skills</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Technician</th>
+          <th>Shift</th>
+          <th>Skills</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in technicians %}
+        <tr>
+          <td><strong>{{ t.username }}</strong></td>
+          <td>{{ t.shift_name | title if t.shift_name else '—' }}</td>
+          <td>{{ t.skills or '—' }}</td>
+          <td>
+            {% if t.availability_status == 'free' %}
+              <span class="badge badge-ok">Free</span>
+            {% else %}
+              <span class="badge badge-warn">Busy</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="source-label">Source: MySQL tables <code>alerts</code>, <code>maintenance_schedule</code>, <code>users</code>, <code>technician_skills</code></div>
+</div>
+{% endblock %}

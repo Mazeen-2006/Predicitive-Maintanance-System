@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Alert Audit Log</h1>
+    <p class="muted" style="margin:0;">Every alert status transition recorded automatically by MySQL triggers</p>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="/audit" class="filter-bar">
+    <div class="form-group">
+      <label for="alert_id">Alert #</label>
+      <input id="alert_id" name="alert_id" type="number" min="1" value="{{ alert_id_filter }}" placeholder="e.g. 14">
+    </div>
+    <div class="form-group">
+      <label for="new_status">New status</label>
+      <select id="new_status" name="new_status">
+        <option value="">All</option>
+        {% for st in ['open', 'acknowledged', 'scheduled', 'in_progress', 'resolved'] %}
+          <option value="{{ st }}" {% if new_status_filter == st %}selected{% endif %}>{{ st | replace('_', ' ') | title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="/audit" class="btn btn-secondary">Reset</a>
+  </form>
+</div>
+
+<div class="card">
+  {% if not rows %}
+    <div class="empty-state">No audit entries match your filter.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Audit #</th>
+            <th>Alert</th>
+            <th>Machine</th>
+            <th>Old status</th>
+            <th>New status</th>
+            <th>Changed at</th>
+            <th>Changed by (DB user)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td>#{{ r.audit_id }}</td>
+            <td><a href="/alerts/{{ r.alert_id }}">#{{ r.alert_id }}</a></td>
+            <td><a href="/machines/{{ r.machine_id }}">Machine {{ r.machine_id }}</a></td>
+            <td>{{ r.old_status or '—' }}</td>
+            <td><span class="badge badge-neutral">{{ r.new_status | replace('_', ' ') | title }}</span></td>
+            <td>{{ r.changed_at | fmt_dt }}</td>
+            <td><code>{{ r.changed_by }}</code></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  <div class="source-label">Source: MySQL table <code>alert_audit</code></div>
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ page_title | default("Notifications") }}</h1>
+    <p class="muted" style="margin:0;">Source: MySQL view <code>v_my_notifications</code> (row-level security)</p>
+  </div>
+  {% if notifications %}
+  <form method="post" action="/notifications/read-all" style="margin:0;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn btn-secondary btn-sm">Mark all read</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if phase_note %}
+  <div class="flash flash-info">{{ phase_note }}</div>
+{% endif %}
+
+{% if not notifications %}
+  <div class="card empty-state">
+    <p style="margin:0;">No notifications yet.</p>
+  </div>
+{% else %}
+  {% for n in notifications %}
+  <div class="card {% if n.read_at is none %}notif-unread{% endif %}">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
+      <div>
+        <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.35rem;">
+          <span class="badge {% if n.kind in ('new_alert', 'escalation', 'low_stock') %}badge-warn{% elif n.kind == 'job_completed' %}badge-ok{% else %}badge-neutral{% endif %}">
+            {{ n.kind | replace('_', ' ') | title }}
+          </span>
+          {% if n.read_at is none %}
+            <span class="badge badge-high">Unread</span>
+          {% else %}
+            <span class="badge badge-neutral">Read</span>
+          {% endif %}
+          <span class="muted">{{ n.created_at | fmt_dt }}</span>
+        </div>
+        <div style="font-weight:600; margin-bottom:0.4rem;">
+          {% if n.target_url %}
+            <a href="{{ n.target_url }}">{{ n.message }}</a>
+          {% else %}
+            {{ n.message }}
+          {% endif %}
+        </div>
+      </div>
+      <div style="display:flex; gap:0.5rem; align-items:center;">
+        {% if n.target_url %}
+          <a href="{{ n.target_url }}" class="btn btn-secondary btn-sm">Open</a>
+        {% endif %}
+        {% if n.read_at is none %}
+          <form method="post" action="/notifications/{{ n.notification_id }}/read" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-primary btn-sm">Mark read</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

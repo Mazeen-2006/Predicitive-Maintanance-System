@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Completed jobs</h1>
+    <p class="muted" style="margin:0;">Your past maintenance work orders</p>
+  </div>
+</div>
+
+{% if not jobs %}
+  <div class="card empty-state">
+    <p style="margin:0;">You have no completed jobs yet.</p>
+  </div>
+{% else %}
+  <div class="grid-cards">
+    {% for j in jobs %}
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.4rem;">
+        <strong>Machine #{{ j.machine_id }} ({{ j.machine_model }})</strong>
+        <span class="badge badge-ok">Completed</span>
+      </div>
+      <p style="margin:0 0 0.25rem 0;"><strong>Component:</strong> {{ j.component or '—' }}</p>
+      <p style="margin:0 0 0.25rem 0;"><strong>Outcome:</strong> {{ outcomes.get(j.outcome, j.outcome or '—') }}</p>
+      <p class="muted" style="margin:0 0 0.65rem 0;">Finished {{ j.completed_at | fmt_dt }}</p>
+      <a href="/tech/jobs/{{ j.schedule_id }}" class="btn btn-secondary btn-sm btn-block">View details</a>
+    </div>
+    {% endfor %}
+  </div>
+{% endif %}
+<div class="source-label">Source: MySQL view <code>v_my_jobs</code></div>
+{% endblock %}

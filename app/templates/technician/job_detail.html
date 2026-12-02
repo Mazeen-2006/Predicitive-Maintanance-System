@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Machine #{{ job.machine_id }} ({{ job.machine_model }})</h1>
+    <p class="muted" style="margin:0;">Job #{{ job.schedule_id }} · Alert #{{ job.alert_id }}</p>
+  </div>
+  <a href="/tech" class="btn btn-secondary btn-sm">Back to My Jobs</a>
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+    <h2 class="card-title" style="margin:0;">Job summary</h2>
+    {% if job.status == 'completed' %}
+      <span class="badge badge-ok">Completed</span>
+    {% elif job.status == 'in_progress' %}
+      <span class="badge badge-warn">In progress</span>
+    {% else %}
+      <span class="badge badge-neutral">Scheduled</span>
+    {% endif %}
+  </div>
+
+  <div class="kv-list">
+    <div class="kv-item">
+      <div class="kv-label">Component to check (est.)</div>
+      <div class="kv-value">{{ job.component or '—' }}</div>
+    </div>
+    <div class="kv-item">
+      <div class="kv-label">Risk score</div>
+      <div class="kv-value">{{ job.risk_score | fmt_pct }}</div>
+    </div>
+    <div class="kv-item">
+      <div class="kv-label">Planned start</div>
+      <div class="kv-value" style="font-size:0.9rem;">{{ job.scheduled_start | fmt_dt }}</div>
+    </div>
+    {% if job.started_at %}
+    <div class="kv-item">
+      <div class="kv-label">Started at</div>
+      <div class="kv-value" style="font-size:0.9rem;">{{ job.started_at | fmt_dt }}</div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="source-label">Source: MySQL view <code>v_my_jobs</code></div>
+</div>
+
+{% if job.status == 'scheduled' %}
+<div class="card">
+  <h2 class="card-title">Ready to begin?</h2>
+  <p class="muted" style="margin-top:0;">Tap Start Job when you arrive at the machine.</p>
+  <form method="post" action="/tech/jobs/{{ job.schedule_id }}/start">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn btn-primary btn-block">Start job</button>
+  </form>
+</div>
+{% elif job.status == 'in_progress' %}
+<div class="card">
+  <h2 class="card-title">Complete job</h2>
+  <form method="post" action="/tech/jobs/{{ job.schedule_id }}/complete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-group">
+      <label>What did you find?</label>
+      <div class="radio-group">
+        {% for key, label in outcomes.items() %}
+        <label class="radio-option">
+          <input type="radio" name="outcome" value="{{ key }}" required>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="notes">Notes (optional)</label>
+      <textarea id="notes" name="notes" placeholder="Parts replaced, observations, or follow-up needed..."></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Complete job</button>
+  </form>
+</div>
+{% elif job.status == 'completed' %}
+<div class="card">
+  <h2 class="card-title">Recorded outcome</h2>
+  <p style="margin:0 0 0.35rem 0;"><strong>Outcome:</strong> {{ outcomes.get(job.outcome, job.outcome) }}</p>
+  <p style="margin:0 0 0.35rem 0;"><strong>Completed:</strong> {{ job.completed_at | fmt_dt }}</p>
+  <p style="margin:0;"><strong>Notes:</strong> {{ job.notes or 'No notes recorded.' }}</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 class="card-title">Why this machine was flagged</h2>
+  {% if not explanation %}
+    <p class="muted" style="margin:0;">No feature explanation is stored for this alert.</p>
+  {% else %}
+    <ul class="reason-list">
+      {% for item in explanation %}
+        <li class="reason-item">
+          <span>{{ item.label }}</span>
+          <span class="badge badge-warn">+{{ item.shap }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <div class="source-label">Source: MongoDB collection <code>predictions</code></div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Sensor trend (last 3 days of data)</h2>
+  {% if sensor_trend.as_of %}
+    <p class="muted" style="margin-top:0;">Data as of {{ sensor_trend.as_of | fmt_dt }}</p>
+    <div class="chart-box">
+      <canvas id="techSensorChart"></canvas>
+    </div>
+  {% else %}
+    <p class="muted" style="margin:0;">No recent telemetry available for this machine.</p>
+  {% endif %}
+  <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Recent maintenance history</h2>
+  {% if not history %}
+    <p class="muted" style="margin:0;">No maintenance records for this machine.</p>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Component</th>
+            <th>Type</th>
+            <th>Failure</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in history %}
+          <tr>
+            <td>{{ h.event_time | fmt_dt }}</td>
+            <td>{{ h.component_id }}</td>
+            <td>{{ h.maintenance_type }}</td>
+            <td>{% if h.is_failure %}<span class="badge badge-high">Yes</span>{% else %}No{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  <div class="source-label">Source: MySQL table <code>maintenance_log</code></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if sensor_trend.as_of %}
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    const trendData = {{ sensor_trend | tojson }};
+    renderTechSensorChart("techSensorChart", trendData);
+  });
+</script>
+{% endif %}
+{% endblock %}

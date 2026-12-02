@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Alerts</h1>
+    <p class="muted" style="margin:0;">Filter and inspect machine failure alerts</p>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="/alerts" class="filter-bar">
+    <div class="form-group">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All statuses</option>
+        {% for st in ['open', 'acknowledged', 'scheduled', 'in_progress', 'resolved'] %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st | replace('_', ' ') | title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="machine_id">Machine #</label>
+      <input id="machine_id" name="machine_id" type="number" min="1" value="{{ machine_filter }}" placeholder="e.g. 15">
+    </div>
+    <div class="form-group">
+      <label for="date_from">From</label>
+      <input id="date_from" name="date_from" type="date" value="{{ date_from }}">
+    </div>
+    <div class="form-group">
+      <label for="date_to">To</label>
+      <input id="date_to" name="date_to" type="date" value="{{ date_to }}">
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="/alerts" class="btn btn-secondary">Reset</a>
+  </form>
+</div>
+
+<div class="card">
+  {% if not alerts %}
+    <div class="empty-state">No alerts match the selected filters.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Alert</th>
+            <th>Machine</th>
+            <th>Component (est.)</th>
+            <th>Risk</th>
+            <th>Status</th>
+            <th>Technician</th>
+            <th>Created</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in alerts %}
+          <tr>
+            <td><strong>#{{ a.alert_id }}</strong></td>
+            <td><a href="/machines/{{ a.machine_id }}">Machine {{ a.machine_id }}</a> ({{ a.model }})</td>
+            <td>{{ a.likely_component_id or '—' }}</td>
+            <td>
+              {{ a.risk_score | fmt_pct }}
+              {% if a.risk_score >= a.computed_threshold %}
+                <span class="badge badge-high">High risk</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge {% if a.status == 'resolved' %}badge-ok{% elif a.status in ('open', 'acknowledged') %}badge-high{% else %}badge-warn{% endif %}">
+                {{ a.status | replace('_', ' ') | title }}
+              </span>
+            </td>
+            <td>{{ a.technician_name or 'Unassigned' }}</td>
+            <td>{{ a.created_at | fmt_dt }}</td>
+            <td><a href="/alerts/{{ a.alert_id }}" class="btn btn-secondary btn-sm">Inspect</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  <div class="source-label">Source: MySQL tables <code>alerts</code>, <code>machines</code>, <code>maintenance_schedule</code></div>
+</div>
+{% endblock %}

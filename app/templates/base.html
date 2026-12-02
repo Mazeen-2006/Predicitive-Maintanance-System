@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title | default("Predictive Maintenance") }}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="https://unpkg.com/htmx.org@2.0.3/dist/htmx.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
+  <script src="/static/js/charts.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>PdM Portal</span>
+      </a>
+      {% if user %}
+      <div class="topbar-actions">
+        <span class="user-pill">{{ user.username }} · {{ user.role }}</span>
+        <div hx-get="/notifications/badge" hx-trigger="load, every 15s" hx-swap="innerHTML">
+          <a class="bell-link" href="/notifications" aria-label="Notifications">
+            <span aria-hidden="true">&#128276;</span>
+          </a>
+        </div>
+        <form method="post" action="/logout" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-secondary btn-sm">Log out</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% if user and user.role == 'supervisor' %}
+    <nav class="subnav" aria-label="Supervisor navigation">
+      <div class="subnav-inner">
+        <a href="/supervisor" class="{% if request.url.path == '/supervisor' %}active{% endif %}">Overview</a>
+        <a href="/machines" class="{% if request.url.path.startswith('/machines') %}active{% endif %}">Machines</a>
+        <a href="/alerts" class="{% if request.url.path.startswith('/alerts') %}active{% endif %}">Alerts</a>
+        <a href="/allocation" class="{% if request.url.path == '/allocation' %}active{% endif %}">Allocation</a>
+        <a href="/schedule" class="{% if request.url.path == '/schedule' %}active{% endif %}">Schedule</a>
+        <a href="/technicians" class="{% if request.url.path == '/technicians' %}active{% endif %}">Technicians</a>
+        <a href="/inventory" class="{% if request.url.path == '/inventory' %}active{% endif %}">Inventory</a>
+        <a href="/analytics" class="{% if request.url.path == '/analytics' %}active{% endif %}">Analytics</a>
+        <a href="/models" class="{% if request.url.path == '/models' %}active{% endif %}">Models</a>
+        <a href="/audit" class="{% if request.url.path == '/audit' %}active{% endif %}">Audit</a>
+        <a href="/system" class="{% if request.url.path == '/system' %}active{% endif %}">System</a>
+      </div>
+    </nav>
+    {% endif %}
+  </header>
+
+  <main class="container {% if user and user.role == 'technician' %}has-bottom-nav{% endif %}">
+    {% for f in flashes %}
+      <div class="flash flash-{{ f.category }}" role="status">{{ f.message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if user and user.role == 'technician' %}
+  <nav class="bottom-nav" aria-label="Technician navigation">
+    <a href="/tech" class="{% if request.url.path == '/tech' or request.url.path.startswith('/tech/jobs') %}active{% endif %}">My Jobs</a>
+    <a href="/tech/history" class="{% if request.url.path == '/tech/history' %}active{% endif %}">History</a>
+    <a href="/notifications" class="{% if request.url.path == '/notifications' %}active{% endif %}">Alerts</a>
+    <a href="/tech/profile" class="{% if request.url.path == '/tech/profile' %}active{% endif %}">Profile</a>
+  </nav>
+  {% endif %}
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set page_title = "Sign in — Predictive Maintenance" %}
+{% block content %}
+<div class="login-wrap">
+  <div class="card">
+    <h1 class="card-title" style="font-size:1.35rem; margin-bottom:0.25rem;">Sign in</h1>
+    <p class="muted" style="margin-top:0;">Predictive Maintenance Portal</p>
+
+    {% if error %}
+      <div class="flash flash-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/login">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" value="{{ username_input }}" required autocomplete="username" autofocus>
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

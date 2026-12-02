@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Spare Parts Inventory</h1>
+    <p class="muted" style="margin:0;">Stock levels per component (lowering to reorder level triggers a low-stock alert)</p>
+  </div>
+</div>
+
+<div class="card">
+  {% if not parts %}
+    <div class="empty-state">No spare parts found.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Part #</th>
+            <th>Component</th>
+            <th>Available</th>
+            <th>Reorder level</th>
+            <th>Status</th>
+            <th>Set stock level</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in parts %}
+          <tr>
+            <td>#{{ p.part_id }}</td>
+            <td><strong>{{ p.component_id }}</strong> ({{ p.component_name }})</td>
+            <td><strong>{{ p.quantity_available }}</strong></td>
+            <td>{{ p.reorder_level }}</td>
+            <td>
+              {% if p.quantity_available <= p.reorder_level %}
+                <span class="badge badge-high">Low stock</span>
+              {% else %}
+                <span class="badge badge-ok">In stock</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="post" action="/inventory/{{ p.part_id }}/restock" style="display:flex; gap:0.4rem; align-items:center; margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="number" name="quantity" min="0" value="{{ p.quantity_available }}" style="width:90px; min-height:34px;">
+                <button type="submit" class="btn btn-primary btn-sm">Update</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  <div class="source-label">Source: MySQL table <code>spare_parts_inventory</code></div>
+</div>
+{% endblock %}

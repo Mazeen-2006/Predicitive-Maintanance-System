@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Model Registry</h1>
+    <p class="muted" style="margin:0;">Models are trained offline; results come from the model registry in MongoDB.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">Model Performance Comparison</h2>
+    {% if not runs %}
+      <div class="empty-state">No model runs found.</div>
+    {% else %}
+      <div class="chart-box"><canvas id="modelsChart"></canvas></div>
+    {% endif %}
+    <div class="source-label">Source: MongoDB collection <code>model_runs</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Active Model Features</h2>
+    {% if active_run and active_run.features %}
+      <p class="muted" style="margin-top:0;">Active algorithm: <strong>{{ active_run.algorithm }}</strong></p>
+      <div style="display:flex; flex-wrap:wrap; gap:0.4rem;">
+        {% for f in active_run.features %}
+          <span class="badge badge-neutral">{{ f }}</span>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">No feature list available.</div>
+    {% endif %}
+    <div class="source-label">Source: MongoDB collection <code>model_runs</code></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Registered Model Runs</h2>
+  {% if not runs %}
+    <div class="empty-state">No model runs recorded.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Algorithm</th>
+            <th>Status</th>
+            <th>PR-AUC</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>F1</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in runs %}
+          <tr {% if r.is_active %}style="background:#f0fdfa;"{% endif %}>
+            <td><strong>{{ r.algorithm }}</strong></td>
+            <td>{% if r.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-neutral">Inactive</span>{% endif %}</td>
+            <td>{{ "%.4f"|format(r.metrics.pr_auc) if r.metrics and r.metrics.pr_auc is not none else '—' }}</td>
+            <td>{{ "%.4f"|format(r.metrics.precision) if r.metrics and r.metrics.precision is not none else '—' }}</td>
+            <td>{{ "%.4f"|format(r.metrics.recall) if r.metrics and r.metrics.recall is not none else '—' }}</td>
+            <td>{{ "%.4f"|format(r.metrics.f1) if r.metrics and r.metrics.f1 is not none else '—' }}</td>
+            <td>{{ r.created_at | fmt_dt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  <div class="source-label">Source: MongoDB collection <code>model_runs</code></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if runs %}
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    const d = {{ chart_data | tojson }};
+    renderBarChart("modelsChart", d.labels, [
+      { label: "PR-AUC", data: d.pr_auc, backgroundColor: "#0f766e" },
+      { label: "Precision", data: d.precision, backgroundColor: "#0369a1" },
+      { label: "Recall", data: d.recall, backgroundColor: "#b45309" },
+      { label: "F1", data: d.f1, backgroundColor: "#475569" }
+    ], "Score (0–1)");
+  });
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>System Architecture &amp; Health</h1>
+    <p class="muted" style="margin:0;">Polyglot storage: MySQL (operational state) + MongoDB (telemetry &amp; ML predictions)</p>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">MySQL</div>
+    <div class="kpi-value" style="font-size:1.3rem;">
+      {% if mysql_ok %}<span class="badge badge-ok">Connected</span>{% else %}<span class="badge badge-high">Error</span>{% endif %}
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">MongoDB</div>
+    <div class="kpi-value" style="font-size:1.3rem;">
+      {% if mongo_ok %}<span class="badge badge-ok">Connected</span>{% else %}<span class="badge badge-high">Error</span>{% endif %}
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Worker status</div>
+    <div class="kpi-value" style="font-size:1.3rem;">
+      {% if worker_state.enabled %}<span class="badge badge-ok">Enabled</span>{% else %}<span class="badge badge-warn">Paused</span>{% endif %}
+    </div>
+    <div class="kpi-sub">Runs: {{ worker_state.total_runs }} · Bookings: {{ worker_state.bookings_made }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Last worker run</div>
+    <div class="kpi-value" style="font-size:1.05rem;">{{ worker_state.last_run_at | fmt_dt }}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">MySQL Table Row Counts</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Table</th><th>Rows</th></tr></thead>
+        <tbody>
+          {% for tbl, cnt in mysql_counts.items() %}
+          <tr><td><code>{{ tbl }}</code></td><td><strong>{{ cnt }}</strong></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="source-label">Source: MySQL database <code>pdm</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">MongoDB Collection Counts</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Collection</th><th>Documents</th></tr></thead>
+        <tbody>
+          {% for col, cnt in mongo_counts.items() %}
+          <tr><td><code>{{ col }}</code></td><td><strong>{{ cnt }}</strong></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="source-label">Source: MongoDB database <code>pdm</code></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Recent Worker Errors</h2>
+  {% if not worker_state.last_errors %}
+    <p class="muted" style="margin:0;">No worker errors recorded.</p>
+  {% else %}
+    <ul class="reason-list">
+      {% for err in worker_state.last_errors %}
+        <li class="reason-item"><code>{{ err }}</code></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endblock %}

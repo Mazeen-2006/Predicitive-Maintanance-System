@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Technicians</h1>
+    <p class="muted" style="margin:0;">Shifts, certifications, current availability, and performance</p>
+  </div>
+</div>
+
+<div class="card">
+  {% if not technicians %}
+    <div class="empty-state">No technicians found.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Technician</th>
+            <th>Shift</th>
+            <th>Certified skills</th>
+            <th>Status</th>
+            <th>Jobs completed</th>
+            <th>Fault confirmed %</th>
+            <th>Avg duration (h)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in technicians %}
+          <tr>
+            <td><strong>{{ t.username }}</strong></td>
+            <td>{{ t.shift_name | title if t.shift_name else '—' }}</td>
+            <td>{{ t.skills or '—' }}</td>
+            <td>
+              {% if t.availability_status == 'free' %}
+                <span class="badge badge-ok">Free</span>
+              {% else %}
+                <span class="badge badge-warn">Busy</span>
+              {% endif %}
+            </td>
+            <td>{{ t.jobs_completed }}</td>
+            <td>{{ (t.pct_fault_confirmed ~ '%') if t.pct_fault_confirmed is not none else '—' }}</td>
+            <td>{{ t.avg_duration_hours if t.avg_duration_hours is not none else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+  <div class="source-label">Source: MySQL tables <code>users</code>, <code>technician_skills</code>, <code>maintenance_schedule</code></div>
+</div>
+{% endblock %}

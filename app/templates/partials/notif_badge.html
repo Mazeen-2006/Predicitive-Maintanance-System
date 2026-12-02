@@ -1,0 +1,6 @@
+<a class="bell-link" href="/notifications" aria-label="Notifications ({{ unread_count }} unread)">
+  <span aria-hidden="true">&#128276;</span>
+  {% if unread_count > 0 %}
+    <span class="bell-count">{{ unread_count }}</span>
+  {% endif %}
+</a>
