@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% set page_title = "Access denied" %}
 {% block content %}
-<div class="card" style="max-width:520px; margin:2rem auto;">
-  <h1 class="card-title">403 — Access denied</h1>
+<div class="card empty-state" style="max-width:480px; margin:2rem auto;">
+  <i data-lucide="shield-alert" style="width:36px;height:36px;color:var(--danger);"></i>
+  <h1 class="card-title" style="margin:0;">403 — Access denied</h1>
   <p class="muted">{{ detail | default("You do not have permission to view this page.") }}</p>
-  <a href="/" class="btn btn-primary">Go to my home page</a>
+  <a href="/" class="btn btn-primary" style="margin-top:8px;">Go to my home page</a>
 </div>
 {% endblock %}

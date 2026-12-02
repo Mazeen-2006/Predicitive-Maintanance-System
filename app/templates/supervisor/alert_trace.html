@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Alert <span class="mono">#{{ alert.alert_id }}</span> Trace</h1>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <a href="/alerts/{{ alert.alert_id }}" class="btn btn-secondary btn-sm"><i data-lucide="arrow-left" style="width:15px;height:15px;"></i> Alert detail</a>
+    <a href="/machines/{{ alert.machine_id }}" class="btn btn-secondary btn-sm">Machine #{{ alert.machine_id }}</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="trace-list">
+    <div class="trace-step">
+      <div class="trace-dot"></div>
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong>1. Prediction Scored</strong>
+          <span class="badge chip-mongo">MongoDB: predictions</span>
+        </div>
+        {% if prediction %}
+          <p style="margin:0;">
+            Model <code>{{ prediction.model_version }}</code> scored Machine <span class="mono">#{{ alert.machine_id }}</span> at
+            <strong class="mono">{{ prediction.risk_score | fmt_pct }}</strong> (threshold <span class="mono">{{ prediction.threshold | fmt_pct }}</span>)
+            on <span class="mono">{{ prediction.ts | fmt_dt }}</span>.
+          </p>
+        {% else %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="trace-step">
+      <div class="trace-dot"></div>
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong>2. Alert Created</strong>
+          <span class="badge chip-mysql">MySQL: alerts</span>
+        </div>
+        <p style="margin:0;">
+          Alert <span class="mono">#{{ alert.alert_id }}</span> created at <span class="mono">{{ alert.created_at | fmt_dt }}</span> ·
+          Component (est.): <strong>{{ alert.likely_component_id or '—' }}</strong> · Current status: <span class="badge badge-neutral">{{ alert.status | replace('_', ' ') | title }}</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="trace-step">
+      <div class="trace-dot"></div>
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong>3. Status Transitions ({{ audit_rows | length }})</strong>
+          <span class="badge chip-mysql">MySQL: alert_audit</span>
+        </div>
+        {% if not audit_rows %}
+        {% else %}
+          <ul class="reason-list">
+            {% for a in audit_rows %}
+            <li class="reason-item">
+              <span>{{ a.old_status or 'created' }} &rarr; <strong>{{ a.new_status }}</strong> (by <code>{{ a.changed_by }}</code>)</span>
+              <span class="mono muted">{{ a.changed_at | fmt_dt }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="trace-step">
+      <div class="trace-dot"></div>
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong>4. Notifications Dispatched ({{ notif_rows | length }})</strong>
+          <span class="badge chip-mysql">MySQL: notifications</span>
+        </div>
+        {% if not notif_rows %}
+        {% else %}
+          <ul class="reason-list">
+            {% for n in notif_rows %}
+            <li class="reason-item">
+              <span><strong>{{ n.recipient }}</strong> ({{ n.kind }}): {{ n.message }}</span>
+              <span class="mono muted">{{ n.created_at | fmt_dt }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="trace-step">
+      <div class="trace-dot"></div>
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong>5. Work Order &amp; Execution</strong>
+          <span class="badge chip-mysql">MySQL: maintenance_schedule</span>
+        </div>
+        {% if schedule %}
+          <p style="margin:0 0 4px 0;">
+            Job <span class="mono">#{{ schedule.schedule_id }}</span> assigned to <strong>{{ schedule.technician_name }}</strong>
+            (Part <span class="mono">#{{ schedule.part_id }}</span>) · Planned <span class="mono">{{ schedule.scheduled_start | fmt_dt }}</span>
+          </p>
+          <p style="margin:0;">
+            Status: <strong>{{ schedule.status | replace('_', ' ') | title }}</strong>
+            {% if schedule.outcome %} · Outcome: <strong>{{ schedule.outcome | replace('_', ' ') | title }}</strong>{% endif %}
+            {% if schedule.notes %} · Notes: {{ schedule.notes }}{% endif %}
+          </p>
+        {% else %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="trace-step">
+      <div class="trace-dot"></div>
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong>6. Spare Part Stock Movements</strong>
+          <span class="badge chip-mysql">MySQL: stock_movements</span>
+        </div>
+        {% if not stock_rows %}
+        {% else %}
+          <ul class="reason-list">
+            {% for s in stock_rows[:3] %}
+            <li class="reason-item">
+              <span>{{ s.component_id }}: <strong class="mono">{{ '+' if s.change_qty > 0 else '' }}{{ s.change_qty }}</strong> ({{ s.reason }}, qty after <span class="mono">{{ s.qty_after }}</span>)</span>
+              <span class="mono muted">{{ s.moved_at | fmt_dt }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="trace-step">
+      <div class="trace-dot"></div>
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <strong>7. Maintenance Log Entries</strong>
+          <span class="badge chip-mysql">MySQL: maintenance_log</span>
+        </div>
+        {% if not maint_rows %}
+        {% else %}
+          <ul class="reason-list">
+            {% for m in maint_rows[:3] %}
+            <li class="reason-item">
+              <span>{{ m.component_id }} ({{ m.maintenance_type }}) — Failure: {{ 'Yes' if m.is_failure else 'No' }}</span>
+              <span class="mono muted">{{ m.event_time | fmt_dt }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

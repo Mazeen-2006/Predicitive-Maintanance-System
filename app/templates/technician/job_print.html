@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header no-print">
+  <div>
+    <h1>Printable Work Order <span class="mono">#{{ job.schedule_id }}</span></h1>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print work order</button>
+    <a href="/tech/jobs/{{ job.schedule_id }}" class="btn btn-secondary btn-sm">Back to job</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Work Order #{{ job.schedule_id }} — Machine #{{ job.machine_id }} ({{ job.machine_model }})</h2>
+  <div class="kv-list" style="margin-bottom:16px;">
+    <div class="kv-item"><div class="kv-label">Technician</div><div class="kv-value">{{ user.username }}</div></div>
+    <div class="kv-item"><div class="kv-label">Component (est.)</div><div class="kv-value">{{ job.component or '—' }}</div></div>
+    <div class="kv-item"><div class="kv-label">Risk score</div><div class="kv-value">{{ job.risk_score | fmt_pct }}</div></div>
+    <div class="kv-item"><div class="kv-label">Planned start</div><div class="kv-value" style="font-size:0.86rem;">{{ job.scheduled_start | fmt_dt }}</div></div>
+  </div>
+
+  <h3 style="margin:0 0 8px 0; font-size:0.95rem;">Flagged Reasons</h3>
+  {% if not explanation %}
+    <p class="muted">No feature reasons recorded.</p>
+  {% else %}
+    <ul class="reason-list" style="margin-bottom:16px;">
+      {% for item in explanation %}
+        <li class="reason-item">
+          <span>{{ item.label }}</span>
+          <span class="mono">+{{ item.shap }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <h3 style="margin:0 0 8px 0; font-size:0.95rem;">Field Inspection Checklist</h3>
+  <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:18px;">
+    <div>&#9744; Lockout / tagout machine and verify safe isolation</div>
+    <div>&#9744; Inspect {{ job.component or 'target component' }} for wear, vibration, or leaks</div>
+    <div>&#9744; Replace reserved spare part if fault confirmed</div>
+    <div>&#9744; Verify normal operation and record outcome in PdM Portal</div>
+  </div>
+
+  <h3 style="margin:0 0 8px 0; font-size:0.95rem;">Technician Notes</h3>
+  <div style="border-bottom:1px solid var(--border); height:28px;"></div>
+  <div style="border-bottom:1px solid var(--border); height:28px;"></div>
+  <div style="border-bottom:1px solid var(--border); height:28px;"></div>
+</div>
+{% endblock %}

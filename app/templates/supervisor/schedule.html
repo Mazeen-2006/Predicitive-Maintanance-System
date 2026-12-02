@@ -3,20 +3,65 @@
 <div class="page-header">
   <div>
     <h1>Maintenance Schedule</h1>
-    <p class="muted" style="margin:0;">Jobs assigned per technician</p>
   </div>
-  <form method="get" action="/schedule" style="display:flex; gap:0.5rem; align-items:center;">
-    <select name="status" style="width:auto;">
-      <option value="">All statuses</option>
-      {% for st in ['scheduled', 'in_progress', 'completed', 'cancelled'] %}
-        <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st | replace('_', ' ') | title }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
-  </form>
+  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <a href="/schedule/export?status={{ status_filter }}" class="btn btn-secondary btn-sm">
+      <i data-lucide="download" style="width:14px;height:14px;"></i> Export CSV
+    </a>
+    <form method="get" action="/schedule" style="display:flex; gap:6px; align-items:center; margin:0;">
+      <input type="hidden" name="week" value="{{ week_start }}">
+      <select name="status" style="width:auto; min-height:34px;">
+        <option value="">All statuses</option>
+        {% for st in ['scheduled', 'in_progress', 'completed', 'cancelled'] %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st | replace('_', ' ') | title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    </form>
+  </div>
 </div>
 
 <div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+    <h2 class="card-title" style="margin:0;">Week Calendar (Week of <span class="mono">{{ week_start }}</span>)</h2>
+    <div style="display:flex; gap:6px;">
+      <a href="/schedule?week={{ prev_week }}&status={{ status_filter }}" class="btn btn-secondary btn-sm">&larr; Prev week</a>
+      <a href="/schedule?week={{ next_week }}&status={{ status_filter }}" class="btn btn-secondary btn-sm">Next week &rarr;</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="cal-grid">
+      <thead>
+        <tr>
+          <th>Technician</th>
+          {% for d in days %}
+            <th class="mono">{{ d.strftime("%a %d %b") }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in technicians %}
+        <tr>
+          <td><strong>{{ t.username }}</strong><br><span class="muted" style="font-size:0.75rem;">{{ t.shift_name | title if t.shift_name else '' }}</span></td>
+          {% for d in days %}
+            {% set d_key = d.isoformat() %}
+            <td>
+              {% for j in grid.get(t.username, {}).get(d_key, []) %}
+                <a href="/alerts/{{ j.alert_id }}" class="cal-job {{ j.status }}">
+                  #{{ j.machine_id }} · {{ j.component or '—' }}
+                </a>
+              {% endfor %}
+            </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">All Scheduled Jobs</h2>
   {% if not jobs %}
     <div class="empty-state">No scheduled jobs match the selected filter.</div>
   {% else %}
@@ -37,12 +82,12 @@
         <tbody>
           {% for j in jobs %}
           <tr>
-            <td><a href="/alerts/{{ j.alert_id }}">#{{ j.schedule_id }}</a></td>
+            <td><a href="/alerts/{{ j.alert_id }}" class="mono">#{{ j.schedule_id }}</a></td>
             <td><strong>{{ j.technician }}</strong></td>
             <td>{{ j.shift_name | title if j.shift_name else '—' }}</td>
-            <td><a href="/machines/{{ j.machine_id }}">Machine {{ j.machine_id }}</a></td>
+            <td><a href="/machines/{{ j.machine_id }}" class="mono">#{{ j.machine_id }}</a></td>
             <td>{{ j.component or '—' }}</td>
-            <td>{{ j.scheduled_start | fmt_dt }}</td>
+            <td class="mono">{{ j.scheduled_start | fmt_dt }}</td>
             <td>
               <span class="badge {% if j.status == 'completed' %}badge-ok{% elif j.status == 'in_progress' %}badge-warn{% else %}badge-neutral{% endif %}">
                 {{ j.status | replace('_', ' ') | title }}
@@ -55,6 +100,5 @@
       </table>
     </div>
   {% endif %}
-  <div class="source-label">Source: MySQL table <code>maintenance_schedule</code></div>
 </div>
 {% endblock %}

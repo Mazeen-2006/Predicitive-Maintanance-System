@@ -3,8 +3,10 @@
 <div class="page-header">
   <div>
     <h1>Alerts</h1>
-    <p class="muted" style="margin:0;">Filter and inspect machine failure alerts</p>
   </div>
+  <a href="/alerts/export?status={{ status_filter }}&machine_id={{ machine_filter }}&date_from={{ date_from }}&date_to={{ date_to }}" class="btn btn-secondary btn-sm">
+    <i data-lucide="download" style="width:14px;height:14px;"></i> Export CSV
+  </a>
 </div>
 
 <div class="card">
@@ -79,6 +81,5 @@
       </table>
     </div>
   {% endif %}
-  <div class="source-label">Source: MySQL tables <code>alerts</code>, <code>machines</code>, <code>maintenance_schedule</code></div>
 </div>
 {% endblock %}

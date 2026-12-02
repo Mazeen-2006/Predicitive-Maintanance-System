@@ -3,14 +3,13 @@
 <div class="page-header">
   <div>
     <h1>My profile</h1>
-    <p class="muted" style="margin:0;">Shift, availability, and certified components</p>
   </div>
 </div>
 
 {% if profile %}
 <div class="card">
   <h2 class="card-title">{{ profile.username }}</h2>
-  <div class="kv-list" style="margin-bottom:0.85rem;">
+  <div class="kv-list">
     <div class="kv-item">
       <div class="kv-label">Shift</div>
       <div class="kv-value">{{ profile.shift_name | title if profile.shift_name else '—' }}</div>
@@ -26,23 +25,20 @@
       </div>
     </div>
   </div>
-  <div class="source-label">Source: MySQL table <code>users</code></div>
 </div>
 
 <div class="card">
   <h2 class="card-title">Certified components</h2>
   {% if not skills %}
-    <p class="muted" style="margin:0;">No certifications recorded.</p>
   {% else %}
-    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
       {% for s in skills %}
-        <span class="badge badge-neutral" style="font-size:0.9rem; padding:0.35rem 0.75rem;">
+        <span class="badge badge-neutral" style="font-size:0.88rem; padding:6px 12px;">
           {{ s.component_id }} ({{ s.component_name }})
         </span>
       {% endfor %}
     </div>
   {% endif %}
-  <div class="source-label">Source: MySQL table <code>technician_skills</code></div>
 </div>
 {% else %}
 <div class="card empty-state">Profile not found.</div>

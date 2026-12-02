@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>SLA Tracking</h1>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">SLA compliance</div>
+    <div class="kpi-value">{{ summary.compliance_pct or 0 }}%</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Breached alerts</div>
+    <div class="kpi-value" style="color: {% if summary.breached_count > 0 %}var(--danger){% else %}var(--ok){% endif %};">{{ summary.breached_count or 0 }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">At-risk alerts</div>
+    <div class="kpi-value" style="color:var(--warn);">{{ summary.at_risk_count or 0 }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total tracked</div>
+    <div class="kpi-value">{{ summary.total_alerts or 0 }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Average Resolve Time by Risk Class</h2>
+  {% if not by_class %}
+    <div class="empty-state">No SLA data available.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Risk class</th>
+            <th>SLA target</th>
+            <th>Total alerts</th>
+            <th>Resolved</th>
+            <th>Avg resolve time</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in by_class %}
+          <tr>
+            <td><strong>{{ r.risk_class }}</strong></td>
+            <td class="mono">{{ r.target_hours | int }} h</td>
+            <td class="mono">{{ r.total_alerts }}</td>
+            <td class="mono">{{ r.resolved_alerts }}</td>
+            <td class="mono">{{ (r.avg_resolve_hours ~ ' h') if r.avg_resolve_hours is not none else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 class="card-title">Breached Alerts</h2>
+  {% if not breached %}
+    <div class="empty-state">
+      <i data-lucide="check-circle-2" style="width:32px;height:32px;color:var(--ok);"></i>
+      <p style="margin:0; font-weight:600;">No SLA breaches</p>
+    </div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Alert</th>
+            <th>Machine</th>
+            <th>Risk</th>
+            <th>Status</th>
+            <th>Elapsed</th>
+            <th>Target</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in breached %}
+          <tr>
+            <td><a href="/alerts/{{ b.alert_id }}"><strong class="mono">#{{ b.alert_id }}</strong></a></td>
+            <td><a href="/machines/{{ b.machine_id }}" class="mono">#{{ b.machine_id }}</a></td>
+            <td class="mono">{{ b.risk_score | fmt_pct }}</td>
+            <td><span class="badge badge-warn">{{ b.status | replace('_', ' ') | title }}</span></td>
+            <td class="mono"><span class="badge badge-high">{{ (b.elapsed_minutes / 60) | round(1) }} h</span></td>
+            <td class="mono">{{ (b.sla_target_minutes / 60) | int }} h</td>
+            <td class="mono">{{ b.created_at | fmt_dt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

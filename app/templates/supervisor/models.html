@@ -3,7 +3,6 @@
 <div class="page-header">
   <div>
     <h1>Model Registry</h1>
-    <p class="muted" style="margin:0;">Models are trained offline; results come from the model registry in MongoDB.</p>
   </div>
 </div>
 
@@ -15,7 +14,6 @@
     {% else %}
       <div class="chart-box"><canvas id="modelsChart"></canvas></div>
     {% endif %}
-    <div class="source-label">Source: MongoDB collection <code>model_runs</code></div>
   </div>
 
   <div class="card">
@@ -30,7 +28,6 @@
     {% else %}
       <div class="empty-state">No feature list available.</div>
     {% endif %}
-    <div class="source-label">Source: MongoDB collection <code>model_runs</code></div>
   </div>
 </div>
 
@@ -68,7 +65,6 @@
       </table>
     </div>
   {% endif %}
-  <div class="source-label">Source: MongoDB collection <code>model_runs</code></div>
 </div>
 {% endblock %}
 

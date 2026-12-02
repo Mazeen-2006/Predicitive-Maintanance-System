@@ -322,3 +322,158 @@ def get_collection_counts() -> dict[str, int]:
         name: db[name].count_documents({})
         for name in ["telemetry", "errors", "predictions", "model_runs"]
     }
+
+
+def get_prediction_by_id(mongo_prediction_id: str | None) -> dict | None:
+    """Fetch a single prediction document by ObjectId string for the Alert Trace view."""
+    if not mongo_prediction_id:
+        return None
+    try:
+        oid = ObjectId(mongo_prediction_id)
+    except (InvalidId, TypeError):
+        return None
+    doc = mongo().predictions.find_one(
+        {"_id": oid},
+        {"_id": 0, "ts": 1, "model_version": 1, "risk_score": 1, "threshold": 1, "top_component": 1},
+    )
+    return doc
+
+
+def get_analytics_b5_sensor_facet() -> dict:
+    """B5: One-pass sensor summary (count, min, avg, max per sensor) using MongoDB $facet."""
+    pipeline = [
+        {
+            "$facet": {
+                "volt": [
+                    {
+                        "$group": {
+                            "_id": None,
+                            "count": {"$sum": 1},
+                            "min": {"$min": "$volt"},
+                            "avg": {"$avg": "$volt"},
+                            "max": {"$max": "$volt"},
+                        }
+                    }
+                ],
+                "rotate": [
+                    {
+                        "$group": {
+                            "_id": None,
+                            "count": {"$sum": 1},
+                            "min": {"$min": "$rotate"},
+                            "avg": {"$avg": "$rotate"},
+                            "max": {"$max": "$rotate"},
+                        }
+                    }
+                ],
+                "pressure": [
+                    {
+                        "$group": {
+                            "_id": None,
+                            "count": {"$sum": 1},
+                            "min": {"$min": "$pressure"},
+                            "avg": {"$avg": "$pressure"},
+                            "max": {"$max": "$pressure"},
+                        }
+                    }
+                ],
+                "vibration": [
+                    {
+                        "$group": {
+                            "_id": None,
+                            "count": {"$sum": 1},
+                            "min": {"$min": "$vibration"},
+                            "avg": {"$avg": "$vibration"},
+                            "max": {"$max": "$vibration"},
+                        }
+                    }
+                ],
+            }
+        }
+    ]
+    res = list(mongo().telemetry.aggregate(pipeline, allowDiskUse=True))
+    if not res:
+        return {}
+    raw = res[0]
+    summary = {}
+    for sensor in ("volt", "rotate", "pressure", "vibration"):
+        row = (raw.get(sensor) or [{}])[0]
+        if row:
+            summary[sensor] = {
+                "count": int(row.get("count", 0)),
+                "min": round(float(row.get("min", 0)), 2),
+                "avg": round(float(row.get("avg", 0)), 2),
+                "max": round(float(row.get("max", 0)), 2),
+            }
+    return summary
+
+
+def get_collection_indexes() -> dict[str, list[dict]]:
+    """Return index definitions for all MongoDB collections (F7 DB Lab)."""
+    db = mongo()
+    out = {}
+    for name in ["telemetry", "errors", "predictions", "model_runs"]:
+        info = db[name].index_information()
+        out[name] = [
+            {"name": idx_name, "keys": str(spec.get("key", []))}
+            for idx_name, spec in info.items()
+        ]
+    return out
+
+
+def explain_mongo_query(qkey: str) -> dict:
+    """Run explain('executionStats') for predefined MongoDB queries in DB Lab."""
+    from datetime import datetime
+    import time
+
+    db = mongo()
+    t0 = time.perf_counter()
+    if qkey == "mongo_telemetry":
+        plan = db.command(
+            "explain",
+            {
+                "find": "telemetry",
+                "filter": {
+                    "machine_id": 1,
+                    "ts": {"$gte": datetime(2015, 11, 1), "$lte": datetime(2015, 12, 1)},
+                },
+            },
+            verbosity="executionStats",
+        )
+        query_text = 'db.telemetry.find({machine_id: 1, ts: {$gte: "2015-11-01", $lte: "2015-12-01"}})'
+    else:
+        plan = db.command(
+            "explain",
+            {
+                "find": "predictions",
+                "filter": {"machine_id": 1},
+                "sort": {"ts": -1},
+                "limit": 1,
+            },
+            verbosity="executionStats",
+        )
+        query_text = "db.predictions.find({machine_id: 1}).sort({ts: -1}).limit(1)"
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+    stats = plan.get("executionStats", {})
+    winning = (plan.get("queryPlanner") or {}).get("winningPlan", {})
+    return {
+        "store": "MongoDB",
+        "query": query_text,
+        "index_used": _extract_mongo_stage(winning),
+        "examined": stats.get("totalDocsExamined", stats.get("nReturned", "—")),
+        "returned": stats.get("nReturned", "—"),
+        "exec_ms": stats.get("executionTimeMillis", elapsed_ms),
+    }
+
+
+def _extract_mongo_stage(node: dict) -> str:
+    if not isinstance(node, dict):
+        return "COLLSCAN"
+    if "indexName" in node:
+        return f"{node.get('stage', 'IXSCAN')} ({node['indexName']})"
+    if "inputStage" in node:
+        return _extract_mongo_stage(node["inputStage"])
+    if "inputStages" in node and node["inputStages"]:
+        return _extract_mongo_stage(node["inputStages"][0])
+    return node.get("stage", "COLLSCAN")

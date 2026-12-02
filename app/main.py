@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import config, worker
-from app.routers import auth, notifications, supervisor, technician
+from app.routers import api, auth, notifications, supervisor, technician
 from app.security import NotAuthenticatedError
 from app.templating import base_context, templates
 
@@ -40,14 +40,7 @@ app.include_router(auth.router)
 app.include_router(notifications.router)
 app.include_router(technician.router)
 app.include_router(supervisor.router)
-
-
-# ---------------------------------------------------------------------------
-# Reserved for later (owner's assistant will provide):
-#   - POST /api/telemetry : live telemetry intake endpoint
-#   - "score now" action
-# Do not implement here.
-# ---------------------------------------------------------------------------
+app.include_router(api.router)
 
 
 @app.exception_handler(NotAuthenticatedError)

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Cost Impact</h1>
+  </div>
+  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <span class="badge badge-neutral">Simulated cost values</span>
+    <a href="/cost/export" class="btn btn-secondary btn-sm"><i data-lucide="download" style="width:14px;height:14px;"></i> Export CSV</a>
+    <a href="/reports/daily" class="btn btn-secondary btn-sm"><i data-lucide="printer" style="width:14px;height:14px;"></i> Daily Report</a>
+    <form method="post" action="/cost/refresh" style="margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-primary btn-sm">
+        <i data-lucide="refresh-cw" style="width:14px;height:14px;"></i> Refresh now
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Cost avoided</div>
+    <div class="kpi-value" style="color:var(--ok);">${{ "{:,.0f}".format(kpis.total_avoided) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Cost wasted</div>
+    <div class="kpi-value" style="color:var(--warn);">${{ "{:,.0f}".format(kpis.total_wasted) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Net saving</div>
+    <div class="kpi-value" style="color:var(--accent-text);">${{ "{:,.0f}".format(kpis.net_saving) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Fault confirmed %</div>
+    <div class="kpi-value">{{ kpis.fault_pct or 0 }}%</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">Cumulative Net Saving</h2>
+    {% if not cum_chart.labels %}
+      <div class="empty-state">No completed cost data yet.</div>
+    {% else %}
+      <div class="chart-box"><canvas id="cumCostChart"></canvas></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Cost Impact by Machine Model</h2>
+    {% if not by_model %}
+      <div class="empty-state">No completed jobs yet.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Jobs</th>
+              <th>Faults</th>
+              <th>Avoided</th>
+              <th>Wasted</th>
+              <th>Net saving</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in by_model %}
+            <tr>
+              <td><strong>{{ r.machine_model }}</strong></td>
+              <td class="mono">{{ r.jobs }}</td>
+              <td class="mono">{{ r.faults_confirmed }}</td>
+              <td class="mono">${{ "{:,.0f}".format(r.cost_avoided) }}</td>
+              <td class="mono">${{ "{:,.0f}".format(r.cost_wasted) }}</td>
+              <td class="mono"><strong>${{ "{:,.0f}".format(r.net_saving) }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Daily KPI Summary</h2>
+  {% if not daily_kpis %}
+    <div class="empty-state">No daily KPI rows yet. Click Refresh now.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Alerts</th>
+            <th>Completed</th>
+            <th>Faults</th>
+            <th>False alarms</th>
+            <th>Avoided</th>
+            <th>Wasted</th>
+            <th>Refreshed</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in daily_kpis %}
+          <tr>
+            <td class="mono">{{ d.kpi_date }}</td>
+            <td class="mono">{{ d.alerts_raised }}</td>
+            <td class="mono">{{ d.jobs_completed }}</td>
+            <td class="mono">{{ d.faults_confirmed }}</td>
+            <td class="mono">{{ d.false_alarms }}</td>
+            <td class="mono">${{ "{:,.0f}".format(d.cost_avoided) }}</td>
+            <td class="mono">${{ "{:,.0f}".format(d.cost_wasted) }}</td>
+            <td class="mono">{{ d.refreshed_at | fmt_dt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if cum_chart.labels %}
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    const d = {{ cum_chart | tojson }};
+    renderLineChart("cumCostChart", d.labels, [
+      { label: "Cumulative net saving ($)", data: d.cumulative_net, borderColor: "#0f766e", tension: 0.2 }
+    ], "USD ($)");
+  });
+</script>
+{% endif %}
+{% endblock %}

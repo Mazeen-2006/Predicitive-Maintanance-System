@@ -3,7 +3,6 @@
 <div class="page-header">
   <div>
     <h1>Machine #{{ machine.machine_id }} ({{ machine.model }})</h1>
-    <p class="muted" style="margin:0;">Age {{ machine.age }} yr · Alert threshold {{ machine.computed_threshold | fmt_pct }}</p>
   </div>
   <div style="display:flex; gap:0.5rem; align-items:center;">
     {% if as_of %}
@@ -44,7 +43,6 @@
     {% else %}
       <div class="chart-box"><canvas id="riskHistoryChart"></canvas></div>
     {% endif %}
-    <div class="source-label">Source: MongoDB collection <code>predictions</code></div>
   </div>
 
   <div class="card">
@@ -54,7 +52,6 @@
     {% else %}
       <div class="chart-box"><canvas id="errorCountsChart"></canvas></div>
     {% endif %}
-    <div class="source-label">Source: MongoDB collection <code>errors</code></div>
   </div>
 </div>
 
@@ -62,22 +59,18 @@
   <div class="card">
     <h2 class="card-title">Voltage (last 7 days, hourly)</h2>
     <div class="chart-box"><canvas id="voltChart"></canvas></div>
-    <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
   </div>
   <div class="card">
     <h2 class="card-title">Rotation Speed (last 7 days, hourly)</h2>
     <div class="chart-box"><canvas id="rotateChart"></canvas></div>
-    <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
   </div>
   <div class="card">
     <h2 class="card-title">Pressure (last 7 days, hourly)</h2>
     <div class="chart-box"><canvas id="pressureChart"></canvas></div>
-    <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
   </div>
   <div class="card">
     <h2 class="card-title">Vibration (last 7 days, hourly)</h2>
     <div class="chart-box"><canvas id="vibrationChart"></canvas></div>
-    <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
   </div>
 </div>
 
@@ -104,7 +97,6 @@
         </table>
       </div>
     {% endif %}
-    <div class="source-label">Source: MySQL table <code>alerts</code></div>
   </div>
 
   <div class="card">
@@ -128,7 +120,6 @@
         </table>
       </div>
     {% endif %}
-    <div class="source-label">Source: MySQL table <code>maintenance_log</code></div>
   </div>
 </div>
 {% endblock %}

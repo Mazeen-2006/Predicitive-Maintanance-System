@@ -3,7 +3,6 @@
 <div class="page-header">
   <div>
     <h1>System Architecture &amp; Health</h1>
-    <p class="muted" style="margin:0;">Polyglot storage: MySQL (operational state) + MongoDB (telemetry &amp; ML predictions)</p>
   </div>
 </div>
 
@@ -25,7 +24,6 @@
     <div class="kpi-value" style="font-size:1.3rem;">
       {% if worker_state.enabled %}<span class="badge badge-ok">Enabled</span>{% else %}<span class="badge badge-warn">Paused</span>{% endif %}
     </div>
-    <div class="kpi-sub">Runs: {{ worker_state.total_runs }} · Bookings: {{ worker_state.bookings_made }}</div>
   </div>
   <div class="kpi-card">
     <div class="kpi-label">Last worker run</div>
@@ -46,7 +44,6 @@
         </tbody>
       </table>
     </div>
-    <div class="source-label">Source: MySQL database <code>pdm</code></div>
   </div>
 
   <div class="card">
@@ -61,14 +58,12 @@
         </tbody>
       </table>
     </div>
-    <div class="source-label">Source: MongoDB database <code>pdm</code></div>
   </div>
 </div>
 
 <div class="card">
   <h2 class="card-title">Recent Worker Errors</h2>
   {% if not worker_state.last_errors %}
-    <p class="muted" style="margin:0;">No worker errors recorded.</p>
   {% else %}
     <ul class="reason-list">
       {% for err in worker_state.last_errors %}
@@ -77,4 +72,168 @@
     </ul>
   {% endif %}
 </div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+    <h2 class="card-title" style="margin:0;">Live Telemetry Simulator &amp; Score Now</h2>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="fillSimPreset('normal')">Normal Reading</button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="fillSimPreset('fault')">Simulate Fault Spike</button>
+    </div>
+  </div>
+
+  <form id="simForm" onsubmit="runTelemetrySim(event)">
+    <div class="filter-bar" style="margin-bottom:12px;">
+      <div class="form-group">
+        <label for="simMachine">Machine (1–100)</label>
+        <input id="simMachine" type="number" min="1" max="100" value="7" required>
+      </div>
+      <div class="form-group">
+        <label for="simVolt">Volt</label>
+        <input id="simVolt" type="number" step="0.1" value="170" required>
+      </div>
+      <div class="form-group">
+        <label for="simRotate">Rotate</label>
+        <input id="simRotate" type="number" step="0.1" value="450" required>
+      </div>
+      <div class="form-group">
+        <label for="simPressure">Pressure</label>
+        <input id="simPressure" type="number" step="0.1" value="100" required>
+      </div>
+      <div class="form-group">
+        <label for="simVibration">Vibration</label>
+        <input id="simVibration" type="number" step="0.1" value="40" required>
+      </div>
+      <div class="form-group">
+        <label for="simError">Error code</label>
+        <select id="simError">
+          <option value="">None</option>
+          <option value="error1">error1</option>
+          <option value="error2">error2</option>
+          <option value="error3">error3</option>
+          <option value="error4">error4</option>
+          <option value="error5">error5</option>
+        </select>
+      </div>
+    </div>
+    <button id="simSubmitBtn" type="submit" class="btn btn-primary">
+      <i data-lucide="play" style="width:15px;height:15px;"></i> Ingest &amp; Score Now
+    </button>
+  </form>
+
+  <div id="simResult" style="margin-top:14px;"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const FAULT_PRESETS = [
+    { machine: 7,  volt: 300, rotate: 120, pressure: 200, vibration: 120, error: "error3" },
+    { machine: 12, volt: 295, rotate: 135, pressure: 192, vibration: 114, error: "error1" },
+    { machine: 19, volt: 312, rotate: 110, pressure: 208, vibration: 126, error: "error2" },
+    { machine: 24, volt: 288, rotate: 142, pressure: 185, vibration: 108, error: "error4" },
+    { machine: 31, volt: 318, rotate: 105, pressure: 215, vibration: 132, error: "error5" },
+    { machine: 38, volt: 292, rotate: 128, pressure: 196, vibration: 118, error: "error3" },
+    { machine: 44, volt: 305, rotate: 115, pressure: 204, vibration: 122, error: "error1" },
+    { machine: 52, volt: 284, rotate: 148, pressure: 188, vibration: 110, error: "error2" },
+    { machine: 59, volt: 325, rotate: 98,  pressure: 220, vibration: 136, error: "error4" },
+    { machine: 63, volt: 298, rotate: 125, pressure: 198, vibration: 116, error: "error5" },
+    { machine: 71, volt: 310, rotate: 112, pressure: 210, vibration: 128, error: "error3" },
+    { machine: 77, volt: 290, rotate: 138, pressure: 190, vibration: 112, error: "error1" },
+    { machine: 83, volt: 315, rotate: 108, pressure: 212, vibration: 130, error: "error2" },
+    { machine: 91, volt: 302, rotate: 118, pressure: 202, vibration: 124, error: "error4" },
+    { machine: 96, volt: 322, rotate: 102, pressure: 218, vibration: 134, error: "error5" }
+  ];
+  let lastFaultIdx = -1;
+
+  function fillSimPreset(kind) {
+    if (kind === "fault") {
+      let idx;
+      do {
+        idx = Math.floor(Math.random() * FAULT_PRESETS.length);
+      } while (idx === lastFaultIdx);
+      lastFaultIdx = idx;
+      const p = FAULT_PRESETS[idx];
+      document.getElementById("simMachine").value = String(p.machine);
+      document.getElementById("simVolt").value = String(p.volt);
+      document.getElementById("simRotate").value = String(p.rotate);
+      document.getElementById("simPressure").value = String(p.pressure);
+      document.getElementById("simVibration").value = String(p.vibration);
+      document.getElementById("simError").value = p.error;
+    } else {
+      document.getElementById("simVolt").value = (166 + Math.random() * 10).toFixed(1);
+      document.getElementById("simRotate").value = (440 + Math.random() * 25).toFixed(1);
+      document.getElementById("simPressure").value = (96 + Math.random() * 10).toFixed(1);
+      document.getElementById("simVibration").value = (37 + Math.random() * 6).toFixed(1);
+      document.getElementById("simError").value = "";
+    }
+  }
+
+  async function runTelemetrySim(ev) {
+    ev.preventDefault();
+    const btn = document.getElementById("simSubmitBtn");
+    const out = document.getElementById("simResult");
+    btn.disabled = true;
+    out.innerHTML = '<div class="flash flash-info">Ingesting telemetry into MongoDB and scoring with ml/model.joblib...</div>';
+
+    const machineId = parseInt(document.getElementById("simMachine").value, 10);
+    const payload = {
+      machine_id: machineId,
+      volt: parseFloat(document.getElementById("simVolt").value),
+      rotate: parseFloat(document.getElementById("simRotate").value),
+      pressure: parseFloat(document.getElementById("simPressure").value),
+      vibration: parseFloat(document.getElementById("simVibration").value),
+      error_id: document.getElementById("simError").value || null
+    };
+
+    try {
+      const telRes = await fetch("/api/telemetry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const telData = await telRes.json();
+      if (!telRes.ok) throw new Error(telData.detail || "Telemetry intake failed");
+
+      const scoreRes = await fetch("/api/score-now", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ machine_id: machineId, ts: telData.ts })
+      });
+      const scoreData = await scoreRes.json();
+      if (!scoreRes.ok) throw new Error(scoreData.detail || "Scoring failed");
+
+      const pct = Math.round(scoreData.risk_score * 100);
+      const thr = Math.round(scoreData.threshold * 100);
+      const badge = scoreData.flagged
+        ? '<span class="badge badge-high">Flagged (&ge; threshold)</span>'
+        : '<span class="badge badge-ok">Normal (&lt; threshold)</span>';
+
+      let alertHtml = '<span class="muted">No alert raised.</span>';
+      if (scoreData.alert_id) {
+        alertHtml = `<a href="/alerts/${scoreData.alert_id}/trace" class="btn btn-primary btn-sm">Open Alert #${scoreData.alert_id} Trace</a>`;
+      }
+
+      out.innerHTML = `
+        <div class="card" style="margin-bottom:0; background:var(--surface-alt);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <strong>MongoDB Insert: OK</strong>
+            ${badge}
+          </div>
+          <div class="kv-list" style="margin-bottom:10px;">
+            <div class="kv-item"><div class="kv-label">Risk score</div><div class="kv-value">${pct}%</div></div>
+            <div class="kv-item"><div class="kv-label">Threshold</div><div class="kv-value">${thr}%</div></div>
+            <div class="kv-item"><div class="kv-label">Prediction ID</div><div class="kv-value" style="font-size:0.78rem;">${scoreData.prediction_id}</div></div>
+            <div class="kv-item"><div class="kv-label">Estimated component</div><div class="kv-value">${scoreData.top_component || '—'}</div></div>
+          </div>
+          <div>${alertHtml}</div>
+        </div>
+      `;
+    } catch (err) {
+      out.innerHTML = `<div class="flash flash-error">${err.message}</div>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>
 {% endblock %}

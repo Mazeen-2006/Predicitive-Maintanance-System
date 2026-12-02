@@ -3,13 +3,18 @@
 <div class="page-header">
   <div>
     <h1>Spare Parts Inventory</h1>
-    <p class="muted" style="margin:0;">Stock levels per component (lowering to reorder level triggers a low-stock alert)</p>
   </div>
+  <a href="/inventory/ledger" class="btn btn-primary btn-sm">
+    <i data-lucide="arrow-left-right" style="width:15px;height:15px;"></i> View Stock Ledger
+  </a>
 </div>
 
 <div class="card">
   {% if not parts %}
-    <div class="empty-state">No spare parts found.</div>
+    <div class="empty-state">
+      <i data-lucide="package-x" style="width:32px;height:32px;"></i>
+      <p style="margin:0; font-weight:600;">No spare parts found</p>
+    </div>
   {% else %}
     <div class="table-wrap">
       <table>
@@ -19,6 +24,7 @@
             <th>Component</th>
             <th>Available</th>
             <th>Reorder level</th>
+            <th>Stock bar</th>
             <th>Status</th>
             <th>Set stock level</th>
           </tr>
@@ -26,10 +32,17 @@
         <tbody>
           {% for p in parts %}
           <tr>
-            <td>#{{ p.part_id }}</td>
+            <td class="mono">#{{ p.part_id }}</td>
             <td><strong>{{ p.component_id }}</strong> ({{ p.component_name }})</td>
-            <td><strong>{{ p.quantity_available }}</strong></td>
-            <td>{{ p.reorder_level }}</td>
+            <td class="mono"><strong>{{ p.quantity_available }}</strong></td>
+            <td class="mono">{{ p.reorder_level }}</td>
+            <td style="min-width:120px;">
+              {% set cap = (p.reorder_level * 4) if p.reorder_level > 0 else 8 %}
+              {% set pct = ((p.quantity_available / cap) * 100) | round %}
+              <div class="risk-bar">
+                <div class="risk-bar-fill {% if p.quantity_available <= p.reorder_level %}high{% endif %}" style="width: {{ 100 if pct > 100 else pct }}%;"></div>
+              </div>
+            </td>
             <td>
               {% if p.quantity_available <= p.reorder_level %}
                 <span class="badge badge-high">Low stock</span>
@@ -38,9 +51,9 @@
               {% endif %}
             </td>
             <td>
-              <form method="post" action="/inventory/{{ p.part_id }}/restock" style="display:flex; gap:0.4rem; align-items:center; margin:0;">
+              <form method="post" action="/inventory/{{ p.part_id }}/restock" style="display:flex; gap:6px; align-items:center; margin:0;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="number" name="quantity" min="0" value="{{ p.quantity_available }}" style="width:90px; min-height:34px;">
+                <input type="number" name="quantity" min="0" value="{{ p.quantity_available }}" style="width:88px; min-height:36px;">
                 <button type="submit" class="btn btn-primary btn-sm">Update</button>
               </form>
             </td>
@@ -50,6 +63,5 @@
       </table>
     </div>
   {% endif %}
-  <div class="source-label">Source: MySQL table <code>spare_parts_inventory</code></div>
 </div>
 {% endblock %}

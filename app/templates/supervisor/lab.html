@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>DB Lab</h1>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Query Plan Viewer (Read-Only Predefined Queries)</h2>
+  <form method="get" action="/lab" class="filter-bar" style="margin-bottom:16px;">
+    <div class="form-group">
+      <label for="qkey">Select predefined query</label>
+      <select id="qkey" name="qkey">
+        {% for key, label in query_options.items() %}
+          <option value="{{ key }}" {% if selected_qkey == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Run EXPLAIN</button>
+  </form>
+
+  <div class="kv-list" style="margin-bottom:12px;">
+    <div class="kv-item">
+      <div class="kv-label">Engine</div>
+      <div class="kv-value">{{ plan.store }}</div>
+    </div>
+    <div class="kv-item">
+      <div class="kv-label">Index used</div>
+      <div class="kv-value" style="font-size:0.9rem;">{{ plan.index_used }}</div>
+    </div>
+    <div class="kv-item">
+      <div class="kv-label">Rows / docs examined</div>
+      <div class="kv-value">{{ plan.examined }}</div>
+    </div>
+    <div class="kv-item">
+      <div class="kv-label">Execution time</div>
+      <div class="kv-value">{{ plan.exec_ms }} ms</div>
+    </div>
+  </div>
+  <pre style="margin:0; padding:10px; background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; overflow-x:auto; font-size:0.82rem;"><code>{{ plan.query }}</code></pre>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">Why Two Databases</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Workload</th><th>Store</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Alerts, schedules, inventory</td><td><span class="badge chip-mysql">MySQL</span></td><td>ACID transactions, row locks, triggers, foreign keys</td></tr>
+          <tr><td>Hourly sensor telemetry</td><td><span class="badge chip-mongo">MongoDB</span></td><td>Time-series bucketing, fast range scans</td></tr>
+          <tr><td>Predictions &amp; SHAP arrays</td><td><span class="badge chip-mongo">MongoDB</span></td><td>Flexible nested documents without sparse columns</td></tr>
+          <tr><td>Auth &amp; row-level security</td><td><span class="badge chip-mysql">MySQL</span></td><td>Per-user DB logins, <code>SQL SECURITY DEFINER</code> views</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h2 class="card-title" style="margin:0;">Measured Benchmark</h2>
+      <span class="badge badge-neutral">Measured on the development laptop</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Query</th><th>MySQL (no index)</th><th>MySQL (indexed)</th><th>MongoDB time-series</th></tr></thead>
+        <tbody>
+          <tr><td>Q1: 1 machine, 1 month</td><td class="mono">1347 ms</td><td class="mono">4.9 ms</td><td class="mono">7.0 ms</td></tr>
+          <tr><td>Q2: All machines, 1 year</td><td class="mono">1843 ms</td><td class="mono">6062 ms</td><td class="mono">140.5 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Last 10 Worker Booking Results</h2>
+  {% if not last_bookings %}
+    <div class="empty-state" style="padding:1rem;">No worker booking attempts recorded in this session yet.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Alert #</th><th>Result</th></tr></thead>
+        <tbody>
+          {% for aid, msg in last_bookings %}
+          <tr>
+            <td class="mono"><a href="/alerts/{{ aid }}">#{{ aid }}</a></td>
+            <td>{{ msg }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2 class="card-title">MySQL Indexes (SHOW INDEX)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Table</th><th>Index</th><th>Column</th></tr></thead>
+        <tbody>
+          {% for tbl, idxs in mysql_indexes.items() %}
+            {% for ix in idxs %}
+            <tr>
+              <td><code>{{ tbl }}</code></td>
+              <td><code>{{ ix.Key_name }}</code></td>
+              <td><code>{{ ix.Column_name }}</code></td>
+            </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">MongoDB Indexes</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Collection</th><th>Index</th><th>Keys</th></tr></thead>
+        <tbody>
+          {% for col, idxs in mongo_indexes.items() %}
+            {% for ix in idxs %}
+            <tr>
+              <td><code>{{ col }}</code></td>
+              <td><code>{{ ix.name }}</code></td>
+              <td><code>{{ ix.keys }}</code></td>
+            </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

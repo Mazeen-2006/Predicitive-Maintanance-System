@@ -1,54 +1,83 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-header">
+<div class="tech-greeting">
   <div>
-    <h1>My jobs</h1>
-    <p class="muted" style="margin:0;">Active work orders assigned to you, soonest first</p>
+    <h1 style="margin:0; font-size:1.35rem;">Hi, {{ user.username }}</h1>
+    <p class="page-subtitle">
+      {% if profile and profile.shift_name %}{{ profile.shift_name | title }} shift{% else %}Technician{% endif %}
+    </p>
   </div>
+  {% if profile %}
+    {% if profile.availability_status == 'free' %}
+      <span class="badge badge-ok"><i data-lucide="check-circle-2" style="width:14px;height:14px;"></i> Free</span>
+    {% else %}
+      <span class="badge badge-warn"><i data-lucide="clock" style="width:14px;height:14px;"></i> Busy</span>
+    {% endif %}
+  {% endif %}
 </div>
 
 {% if not jobs %}
   <div class="card empty-state">
-    <p style="margin:0 0 0.5rem 0; font-weight:600;">No active jobs right now.</p>
-    <p class="muted" style="margin:0;">New assignments will appear here and in your Alerts tab.</p>
+    <i data-lucide="clipboard-check" style="width:36px;height:36px;color:var(--accent-text);"></i>
+    <p style="margin:0; font-weight:700;">No active jobs right now</p>
+    <a href="/tech/history" class="btn btn-secondary btn-lg" style="margin-top:8px;">View completed history</a>
   </div>
 {% else %}
-  <div class="grid-cards">
-    {% for j in jobs %}
+  {% set next_job = jobs[0] %}
+  <div class="card hero-job-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <span class="badge badge-accent"><i data-lucide="zap" style="width:13px;height:13px;"></i> Next job</span>
+      {% if next_job.status == 'in_progress' %}
+        <span class="badge badge-warn">In progress</span>
+      {% else %}
+        <span class="badge badge-neutral">Scheduled</span>
+      {% endif %}
+    </div>
+    <h2 style="margin:0 0 8px 0; font-size:1.25rem;">Machine <span class="mono">#{{ next_job.machine_id }}</span> ({{ next_job.machine_model }})</h2>
+    <div class="kv-list" style="margin-bottom:12px;">
+      <div class="kv-item">
+        <div class="kv-label">Component (est.)</div>
+        <div class="kv-value">{{ next_job.component or '—' }}</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Risk score</div>
+        <div class="kv-value">
+          {{ next_job.risk_score | fmt_pct }}
+          {% if next_job.risk_score is not none and next_job.risk_score >= 0.7 %}
+            <span class="badge badge-high">High risk</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-label">Planned time</div>
+        <div class="kv-value" style="font-size:0.86rem;">{{ next_job.scheduled_start | fmt_dt }}</div>
+      </div>
+    </div>
+    <a href="/tech/jobs/{{ next_job.schedule_id }}" class="btn btn-primary btn-lg btn-block">
+      Open next job <i data-lucide="arrow-right" style="width:18px;height:18px;"></i>
+    </a>
+  </div>
+
+  {% if jobs | length > 1 %}
+    <h2 class="card-title" style="margin-top:16px;">Upcoming queue ({{ jobs | length - 1 }})</h2>
+    <div class="grid-cards">
+      {% for j in jobs[1:] %}
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
-          <strong>Machine #{{ j.machine_id }} ({{ j.machine_model }})</strong>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <strong>Machine <span class="mono">#{{ j.machine_id }}</span> ({{ j.machine_model }})</strong>
           {% if j.status == 'in_progress' %}
             <span class="badge badge-warn">In progress</span>
           {% else %}
             <span class="badge badge-neutral">Scheduled</span>
           {% endif %}
         </div>
-
-        <div class="kv-list" style="margin-bottom:0.85rem;">
-          <div class="kv-item">
-            <div class="kv-label">Component (est.)</div>
-            <div class="kv-value">{{ j.component or '—' }}</div>
-          </div>
-          <div class="kv-item">
-            <div class="kv-label">Risk score</div>
-            <div class="kv-value">
-              {{ j.risk_score | fmt_pct }}
-              {% if j.risk_score is not none and j.risk_score >= 0.7 %}
-                <span class="badge badge-high">High risk</span>
-              {% endif %}
-            </div>
-          </div>
-          <div class="kv-item">
-            <div class="kv-label">Planned time</div>
-            <div class="kv-value" style="font-size:0.9rem;">{{ j.scheduled_start | fmt_dt }}</div>
-          </div>
-        </div>
-
-        <a href="/tech/jobs/{{ j.schedule_id }}" class="btn btn-primary btn-block">Open job</a>
+        <p style="margin:0 0 4px 0;"><strong>Component:</strong> {{ j.component or '—' }}</p>
+        <p style="margin:0 0 4px 0;"><strong>Risk:</strong> <span class="mono">{{ j.risk_score | fmt_pct }}</span></p>
+        <p class="muted" style="margin:0 0 12px 0;">Planned <span class="mono">{{ j.scheduled_start | fmt_dt }}</span></p>
+        <a href="/tech/jobs/{{ j.schedule_id }}" class="btn btn-secondary btn-lg btn-block">Open job</a>
       </div>
-    {% endfor %}
-  </div>
+      {% endfor %}
+    </div>
+  {% endif %}
 {% endif %}
-<div class="source-label">Source: MySQL view <code>v_my_jobs</code></div>
 {% endblock %}

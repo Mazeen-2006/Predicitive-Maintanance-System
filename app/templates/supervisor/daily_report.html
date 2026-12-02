@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header no-print">
+  <div>
+    <h1>Daily Maintenance Report</h1>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+      <i data-lucide="printer" style="width:15px;height:15px;"></i> Print report
+    </button>
+    <a href="/cost" class="btn btn-secondary btn-sm">Cost Impact</a>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+    <h2 class="card-title" style="margin:0;">Daily KPI Snapshot {% if kpi %}({{ kpi.kpi_date }}){% endif %}</h2>
+    <span class="mono muted">Generated {{ generated_at | fmt_dt }}</span>
+  </div>
+  {% if kpi %}
+  <div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-label">Alerts raised</div><div class="kpi-value">{{ kpi.alerts_raised }}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Jobs completed</div><div class="kpi-value">{{ kpi.jobs_completed }}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Faults confirmed</div><div class="kpi-value">{{ kpi.faults_confirmed }}</div></div>
+    <div class="kpi-card"><div class="kpi-label">False alarms</div><div class="kpi-value">{{ kpi.false_alarms }}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Cost avoided (sim.)</div><div class="kpi-value">${{ "{:,.0f}".format(kpi.cost_avoided) }}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Cost wasted (sim.)</div><div class="kpi-value">${{ "{:,.0f}".format(kpi.cost_wasted) }}</div></div>
+  </div>
+  {% else %}
+    <p class="muted">No daily KPI summary rows available.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 class="card-title">Top Risk Alerts</h2>
+  {% if not top_alerts %}
+    <div class="empty-state">No alerts available.</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Alert</th><th>Machine</th><th>Model</th><th>Component</th><th>Risk</th><th>Status</th><th>Created</th></tr>
+        </thead>
+        <tbody>
+          {% for a in top_alerts %}
+          <tr>
+            <td class="mono">#{{ a.alert_id }}</td>
+            <td class="mono">#{{ a.machine_id }}</td>
+            <td>{{ a.model }}</td>
+            <td>{{ a.likely_component_id or '—' }}</td>
+            <td class="mono">{{ a.risk_score | fmt_pct }}</td>
+            <td>{{ a.status | replace('_', ' ') | title }}</td>
+            <td class="mono">{{ a.created_at | fmt_dt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

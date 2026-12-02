@@ -1,10 +1,15 @@
 {% extends "base.html" %}
-{% set page_title = "Sign in — Predictive Maintenance" %}
+{% set page_title = "Sign in — PdM Portal" %}
 {% block content %}
 <div class="login-wrap">
   <div class="card">
-    <h1 class="card-title" style="font-size:1.35rem; margin-bottom:0.25rem;">Sign in</h1>
-    <p class="muted" style="margin-top:0;">Predictive Maintenance Portal</p>
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+      <span class="brand-mark" style="width:36px;height:36px;"><i data-lucide="activity" style="width:20px;height:20px;"></i></span>
+      <div>
+        <h1 style="margin:0; font-size:1.3rem;">Sign in</h1>
+        <p class="muted" style="margin:0; font-size:0.84rem;">Predictive Maintenance Console</p>
+      </div>
+    </div>
 
     {% if error %}
       <div class="flash flash-error" role="alert">{{ error }}</div>
@@ -20,7 +25,7 @@
         <label for="password">Password</label>
         <input id="password" name="password" type="password" required autocomplete="current-password">
       </div>
-      <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Sign in</button>
     </form>
   </div>
 </div>

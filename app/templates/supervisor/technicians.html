@@ -3,14 +3,19 @@
 <div class="page-header">
   <div>
     <h1>Technicians</h1>
-    <p class="muted" style="margin:0;">Shifts, certifications, current availability, and performance</p>
   </div>
+  <a href="/technicians/export" class="btn btn-secondary btn-sm">
+    <i data-lucide="download" style="width:14px;height:14px;"></i> Export CSV
+  </a>
 </div>
 
-<div class="card">
-  {% if not technicians %}
-    <div class="empty-state">No technicians found.</div>
-  {% else %}
+{% if not technicians %}
+  <div class="card empty-state">
+    <i data-lucide="users" style="width:32px;height:32px;"></i>
+    <p style="margin:0; font-weight:600;">No technicians found</p>
+  </div>
+{% else %}
+  <div class="card">
     <div class="table-wrap">
       <table>
         <thead>
@@ -22,6 +27,7 @@
             <th>Jobs completed</th>
             <th>Fault confirmed %</th>
             <th>Avg duration (h)</th>
+            <th>Manage</th>
           </tr>
         </thead>
         <tbody>
@@ -37,15 +43,51 @@
                 <span class="badge badge-warn">Busy</span>
               {% endif %}
             </td>
-            <td>{{ t.jobs_completed }}</td>
-            <td>{{ (t.pct_fault_confirmed ~ '%') if t.pct_fault_confirmed is not none else '—' }}</td>
-            <td>{{ t.avg_duration_hours if t.avg_duration_hours is not none else '—' }}</td>
+            <td class="mono">{{ t.jobs_completed }}</td>
+            <td class="mono">{{ (t.pct_fault_confirmed ~ '%') if t.pct_fault_confirmed is not none else '—' }}</td>
+            <td class="mono">{{ t.avg_duration_hours if t.avg_duration_hours is not none else '—' }}</td>
+            <td>
+              <details>
+                <summary class="btn btn-secondary btn-sm" style="list-style:none; cursor:pointer;">Edit</summary>
+                <div class="card" style="margin-top:8px; padding:12px; min-width:260px;">
+                  <form method="post" action="/technicians/{{ t.user_id }}/shift" style="margin-bottom:10px;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label for="shift-{{ t.user_id }}">Shift</label>
+                    <div style="display:flex; gap:6px;">
+                      <select id="shift-{{ t.user_id }}" name="shift" style="min-height:36px;">
+                        {% for sh in ['morning', 'afternoon', 'night'] %}
+                          <option value="{{ sh }}" {% if t.shift_name == sh %}selected{% endif %}>{{ sh | title }}</option>
+                        {% endfor %}
+                      </select>
+                      <button type="submit" class="btn btn-primary btn-sm">Save shift</button>
+                    </div>
+                  </form>
+
+                  <div>
+                    <label style="margin-bottom:6px;">Skills (click to toggle)</label>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      {% set tech_skills = skills_map.get(t.user_id, []) %}
+                      {% for c in components %}
+                        {% set has_skill = c.component_id in tech_skills %}
+                        <form method="post" action="/technicians/{{ t.user_id }}/skills" style="margin:0;">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <input type="hidden" name="component_id" value="{{ c.component_id }}">
+                          <input type="hidden" name="enabled" value="{{ 0 if has_skill else 1 }}">
+                          <button type="submit" class="btn btn-sm {% if has_skill %}btn-primary{% else %}btn-secondary{% endif %}">
+                            {{ c.component_id }} {{ '✓' if has_skill else '+' }}
+                          </button>
+                        </form>
+                      {% endfor %}
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-  {% endif %}
-  <div class="source-label">Source: MySQL tables <code>users</code>, <code>technician_skills</code>, <code>maintenance_schedule</code></div>
-</div>
+  </div>
+{% endif %}
 {% endblock %}

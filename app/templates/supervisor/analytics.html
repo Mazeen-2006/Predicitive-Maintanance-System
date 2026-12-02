@@ -3,7 +3,6 @@
 <div class="page-header">
   <div>
     <h1>Analytics</h1>
-    <p class="muted" style="margin:0;">Operational accuracy (MySQL) and fleet sensor & risk intelligence (MongoDB)</p>
   </div>
   {% if as_of %}
     <span class="as-of-pill">Data as of {{ as_of }}</span>
@@ -19,7 +18,6 @@
       <div class="chart-box"><canvas id="a1Chart"></canvas></div>
       <div class="takeaway">{{ a1_pct }}% of {{ a1_total }} completed jobs confirmed a real fault.</div>
     {% endif %}
-    <div class="source-label">Source: MySQL table <code>maintenance_schedule</code></div>
   </div>
 
   <div class="card">
@@ -45,7 +43,6 @@
       </div>
       <div class="takeaway">Compares alert confirmation rates across machine models.</div>
     {% endif %}
-    <div class="source-label">Source: MySQL tables <code>maintenance_schedule</code>, <code>alerts</code>, <code>machines</code></div>
   </div>
 
   <div class="card">
@@ -69,14 +66,12 @@
       </div>
       <div class="takeaway">Overall average time from alert creation to job completion: <strong>{{ a3_overall }} hours</strong>.</div>
     {% endif %}
-    <div class="source-label">Source: MySQL tables <code>alerts</code>, <code>maintenance_schedule</code></div>
   </div>
 
   <div class="card">
     <h2 class="card-title">A4. Technician Workload</h2>
     <div class="chart-box"><canvas id="a4Chart"></canvas></div>
     <div class="takeaway">Completed maintenance jobs per technician.</div>
-    <div class="source-label">Source: MySQL tables <code>users</code>, <code>maintenance_schedule</code></div>
   </div>
 
   <div class="card">
@@ -87,7 +82,6 @@
       <div class="chart-box"><canvas id="a5Chart"></canvas></div>
       <div class="takeaway">Daily volume of generated machine alerts.</div>
     {% endif %}
-    <div class="source-label">Source: MySQL table <code>alerts</code></div>
   </div>
 
   <div class="card">
@@ -111,14 +105,12 @@
       </div>
       <div class="takeaway">{{ a6_rows | length }} component(s) need restocking.</div>
     {% endif %}
-    <div class="source-label">Source: MySQL table <code>spare_parts_inventory</code></div>
   </div>
 
   <div class="card">
     <h2 class="card-title">B1. Fleet Risk Distribution (Latest Prediction)</h2>
     <div class="chart-box"><canvas id="b1Chart"></canvas></div>
     <div class="takeaway">Distribution of latest machine risk scores across 4 risk bands.</div>
-    <div class="source-label">Source: MongoDB <code>$bucket</code> pipeline on <code>predictions</code></div>
   </div>
 
   <div class="card">
@@ -143,7 +135,6 @@
       </div>
       <div class="takeaway">Compares last 7 days of telemetry against the preceding 7 days.</div>
     {% endif %}
-    <div class="source-label">Source: MongoDB <code>$group</code> + <code>$arrayToObject</code> pipeline on <code>telemetry</code></div>
   </div>
 
   <div class="card">
@@ -154,7 +145,6 @@
       <div class="chart-box"><canvas id="b3Chart"></canvas></div>
       <div class="takeaway">Daily fleet-wide mean sensor readings over the last 30 days of data.</div>
     {% endif %}
-    <div class="source-label">Source: MongoDB aggregation pipeline on <code>telemetry</code></div>
   </div>
 
   <div class="card">
@@ -165,7 +155,86 @@
       <div class="chart-box"><canvas id="b4Chart"></canvas></div>
       <div class="takeaway">Percentage of daily predictions exceeding each machine's threshold.</div>
     {% endif %}
-    <div class="source-label">Source: MongoDB aggregation pipeline on <code>predictions</code></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">A7. Rolling 7-Day Average Alerts</h2>
+    {% if not a7_chart.labels %}
+      <div class="empty-state">No alerts recorded.</div>
+    {% else %}
+      <div class="chart-box"><canvas id="a7Chart"></canvas></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">A8. Technician Ranking</h2>
+    {% if not a8_rows %}
+      <div class="empty-state">No technician data.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Rank</th><th>Technician</th><th>Completed</th><th>Fault confirmed %</th></tr></thead>
+          <tbody>
+            {% for r in a8_rows %}
+            <tr>
+              <td class="mono"><strong>#{{ r.tech_rank }}</strong></td>
+              <td><strong>{{ r.username }}</strong></td>
+              <td class="mono">{{ r.completed_jobs }}</td>
+              <td class="mono">{{ r.fault_rate }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">A9. Monthly Cost Impact (Simulated)</h2>
+    {% if not a9_rows %}
+      <div class="empty-state">No completed cost data.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Month</th><th>Jobs</th><th>Avoided</th><th>Wasted</th><th>Net saving</th></tr></thead>
+          <tbody>
+            {% for r in a9_rows %}
+            <tr>
+              <td class="mono"><strong>{{ r.month_key }}</strong></td>
+              <td class="mono">{{ r.jobs }}</td>
+              <td class="mono">${{ "{:,.0f}".format(r.cost_avoided) }}</td>
+              <td class="mono">${{ "{:,.0f}".format(r.cost_wasted) }}</td>
+              <td class="mono"><strong>${{ "{:,.0f}".format(r.net_saving) }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">B5. Fleet Sensor Summary ($facet)</h2>
+    {% if not b5 %}
+      <div class="empty-state">No telemetry data.</div>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Sensor</th><th>Count</th><th>Min</th><th>Avg</th><th>Max</th></tr></thead>
+          <tbody>
+            {% for name, stats in b5.items() %}
+            <tr>
+              <td><strong>{{ name | title }}</strong></td>
+              <td class="mono">{{ "{:,}".format(stats.count) }}</td>
+              <td class="mono">{{ stats.min }}</td>
+              <td class="mono">{{ stats.avg }}</td>
+              <td class="mono">{{ stats.max }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}
@@ -203,6 +272,14 @@
       renderLineChart("b4Chart", b4.labels, [
         { label: "% above threshold", data: b4.pct_flagged, borderColor: "#b91c1c", tension: 0.2 }
       ], "% flagged");
+    }
+
+    const a7 = {{ a7_chart | tojson }};
+    if (a7.labels && a7.labels.length) {
+      renderLineChart("a7Chart", a7.labels, [
+        { label: "Daily alerts", data: a7.daily, borderColor: "#94a3b8", tension: 0.2 },
+        { label: "7-day rolling avg", data: a7.rolling, borderColor: "#0f766e", tension: 0.2 }
+      ], "Alerts");
     }
   });
 </script>

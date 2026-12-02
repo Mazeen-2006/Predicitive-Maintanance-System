@@ -3,7 +3,6 @@
 <div class="page-header">
   <div>
     <h1>Machines</h1>
-    <p class="muted" style="margin:0;">100-machine fleet health, thresholds, and maintenance status</p>
   </div>
   {% if as_of %}
     <span class="as-of-pill">Data as of {{ as_of }}</span>
@@ -73,6 +72,5 @@
       </table>
     </div>
   {% endif %}
-  <div class="source-label">Source: MySQL view <code>v_machine_overview</code> joined with MongoDB <code>predictions</code></div>
 </div>
 {% endblock %}

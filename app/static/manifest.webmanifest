@@ -1,0 +1,17 @@
+{
+  "name": "PdM Portal — Predictive Maintenance",
+  "short_name": "PdM Portal",
+  "description": "Predictive Maintenance & Work Order Console",
+  "start_url": "/tech",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/static/icons/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

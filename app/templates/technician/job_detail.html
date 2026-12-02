@@ -2,14 +2,16 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <h1>Machine #{{ job.machine_id }} ({{ job.machine_model }})</h1>
-    <p class="muted" style="margin:0;">Job #{{ job.schedule_id }} · Alert #{{ job.alert_id }}</p>
+    <h1>Machine <span class="mono">#{{ job.machine_id }}</span> ({{ job.machine_model }})</h1>
   </div>
-  <a href="/tech" class="btn btn-secondary btn-sm">Back to My Jobs</a>
+  <div style="display:flex; gap:8px;">
+    <a href="/tech/jobs/{{ job.schedule_id }}/print" class="btn btn-secondary btn-sm"><i data-lucide="printer" style="width:15px;height:15px;"></i> Print</a>
+    <a href="/tech" class="btn btn-secondary btn-sm"><i data-lucide="arrow-left" style="width:15px;height:15px;"></i> My Jobs</a>
+  </div>
 </div>
 
 <div class="card">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
     <h2 class="card-title" style="margin:0;">Job summary</h2>
     {% if job.status == 'completed' %}
       <span class="badge badge-ok">Completed</span>
@@ -31,16 +33,15 @@
     </div>
     <div class="kv-item">
       <div class="kv-label">Planned start</div>
-      <div class="kv-value" style="font-size:0.9rem;">{{ job.scheduled_start | fmt_dt }}</div>
+      <div class="kv-value" style="font-size:0.86rem;">{{ job.scheduled_start | fmt_dt }}</div>
     </div>
     {% if job.started_at %}
     <div class="kv-item">
       <div class="kv-label">Started at</div>
-      <div class="kv-value" style="font-size:0.9rem;">{{ job.started_at | fmt_dt }}</div>
+      <div class="kv-value" style="font-size:0.86rem;">{{ job.started_at | fmt_dt }}</div>
     </div>
     {% endif %}
   </div>
-  <div class="source-label">Source: MySQL view <code>v_my_jobs</code></div>
 </div>
 
 {% if job.status == 'scheduled' %}
@@ -49,7 +50,7 @@
   <p class="muted" style="margin-top:0;">Tap Start Job when you arrive at the machine.</p>
   <form method="post" action="/tech/jobs/{{ job.schedule_id }}/start">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit" class="btn btn-primary btn-block">Start job</button>
+    <button type="submit" class="btn btn-primary btn-lg btn-block">Start job</button>
   </form>
 </div>
 {% elif job.status == 'in_progress' %}
@@ -72,14 +73,14 @@
       <label for="notes">Notes (optional)</label>
       <textarea id="notes" name="notes" placeholder="Parts replaced, observations, or follow-up needed..."></textarea>
     </div>
-    <button type="submit" class="btn btn-primary btn-block">Complete job</button>
+    <button type="submit" class="btn btn-primary btn-lg btn-block">Complete job</button>
   </form>
 </div>
 {% elif job.status == 'completed' %}
 <div class="card">
   <h2 class="card-title">Recorded outcome</h2>
-  <p style="margin:0 0 0.35rem 0;"><strong>Outcome:</strong> {{ outcomes.get(job.outcome, job.outcome) }}</p>
-  <p style="margin:0 0 0.35rem 0;"><strong>Completed:</strong> {{ job.completed_at | fmt_dt }}</p>
+  <p style="margin:0 0 6px 0;"><strong>Outcome:</strong> {{ outcomes.get(job.outcome, job.outcome) }}</p>
+  <p style="margin:0 0 6px 0;"><strong>Completed:</strong> <span class="mono">{{ job.completed_at | fmt_dt }}</span></p>
   <p style="margin:0;"><strong>Notes:</strong> {{ job.notes or 'No notes recorded.' }}</p>
 </div>
 {% endif %}
@@ -87,52 +88,42 @@
 <div class="card">
   <h2 class="card-title">Why this machine was flagged</h2>
   {% if not explanation %}
-    <p class="muted" style="margin:0;">No feature explanation is stored for this alert.</p>
   {% else %}
     <ul class="reason-list">
       {% for item in explanation %}
         <li class="reason-item">
           <span>{{ item.label }}</span>
-          <span class="badge badge-warn">+{{ item.shap }}</span>
+          <span class="badge badge-warn mono">+{{ item.shap }}</span>
         </li>
       {% endfor %}
     </ul>
   {% endif %}
-  <div class="source-label">Source: MongoDB collection <code>predictions</code></div>
 </div>
 
 <div class="card">
   <h2 class="card-title">Sensor trend (last 3 days of data)</h2>
   {% if sensor_trend.as_of %}
-    <p class="muted" style="margin-top:0;">Data as of {{ sensor_trend.as_of | fmt_dt }}</p>
+    <p class="muted" style="margin-top:0;">Data as of <span class="mono">{{ sensor_trend.as_of }}</span></p>
     <div class="chart-box">
       <canvas id="techSensorChart"></canvas>
     </div>
   {% else %}
-    <p class="muted" style="margin:0;">No recent telemetry available for this machine.</p>
   {% endif %}
-  <div class="source-label">Source: MongoDB collection <code>telemetry</code></div>
 </div>
 
 <div class="card">
   <h2 class="card-title">Recent maintenance history</h2>
   {% if not history %}
-    <p class="muted" style="margin:0;">No maintenance records for this machine.</p>
   {% else %}
     <div class="table-wrap">
       <table>
         <thead>
-          <tr>
-            <th>Date</th>
-            <th>Component</th>
-            <th>Type</th>
-            <th>Failure</th>
-          </tr>
+          <tr><th>Date</th><th>Component</th><th>Type</th><th>Failure</th></tr>
         </thead>
         <tbody>
           {% for h in history %}
           <tr>
-            <td>{{ h.event_time | fmt_dt }}</td>
+            <td class="mono">{{ h.event_time | fmt_dt }}</td>
             <td>{{ h.component_id }}</td>
             <td>{{ h.maintenance_type }}</td>
             <td>{% if h.is_failure %}<span class="badge badge-high">Yes</span>{% else %}No{% endif %}</td>
@@ -142,7 +133,6 @@
       </table>
     </div>
   {% endif %}
-  <div class="source-label">Source: MySQL table <code>maintenance_log</code></div>
 </div>
 {% endblock %}
 
@@ -150,8 +140,7 @@
 {% if sensor_trend.as_of %}
 <script>
   window.addEventListener("DOMContentLoaded", function () {
-    const trendData = {{ sensor_trend | tojson }};
-    renderTechSensorChart("techSensorChart", trendData);
+    renderTechSensorChart("techSensorChart", {{ sensor_trend | tojson }});
   });
 </script>
 {% endif %}

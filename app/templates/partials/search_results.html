@@ -1,0 +1,35 @@
+{% if not machines and not alerts and not notes %}
+  <div class="search-dropdown">
+    <div class="search-item muted">No matches for "{{ q }}"</div>
+  </div>
+{% else %}
+  <div class="search-dropdown">
+    {% if machines %}
+      <div class="search-group-title">Machines</div>
+      {% for m in machines %}
+        <a href="/machines/{{ m.machine_id }}" class="search-item">
+          <strong class="mono">#{{ m.machine_id }}</strong> · {{ m.model }} ({{ m.age }} yr)
+        </a>
+      {% endfor %}
+    {% endif %}
+
+    {% if alerts %}
+      <div class="search-group-title">Alerts</div>
+      {% for a in alerts %}
+        <a href="/alerts/{{ a.alert_id }}" class="search-item">
+          <strong class="mono">Alert #{{ a.alert_id }}</strong> · Machine <span class="mono">#{{ a.machine_id }}</span> · {{ a.likely_component_id or '—' }} ({{ a.status }})
+        </a>
+      {% endfor %}
+    {% endif %}
+
+    {% if notes %}
+      <div class="search-group-title">Job Notes (Full-Text)</div>
+      {% for n in notes %}
+        <a href="/alerts/{{ n.alert_id }}" class="search-item">
+          <div><strong class="mono">Job #{{ n.schedule_id }}</strong> · Machine <span class="mono">#{{ n.machine_id }}</span> · {{ n.technician }}</div>
+          <div class="muted" style="font-size:0.8rem;">{{ n.notes | truncate(90) }}</div>
+        </a>
+      {% endfor %}
+    {% endif %}
+  </div>
+{% endif %}

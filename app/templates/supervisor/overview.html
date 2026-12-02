@@ -3,56 +3,103 @@
 <div class="page-header">
   <div>
     <h1>Fleet Overview</h1>
-    <p class="muted" style="margin:0;">Real-time plant risk, open alerts, and active maintenance</p>
   </div>
-  {% if as_of %}
-    <span class="as-of-pill">Data as of {{ as_of }}</span>
-  {% endif %}
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="/alerts" class="btn btn-secondary btn-sm"><i data-lucide="alert-triangle" style="width:15px;height:15px;"></i> All alerts</a>
+    <a href="/allocation" class="btn btn-primary btn-sm"><i data-lucide="git-branch" style="width:15px;height:15px;"></i> Allocation board</a>
+  </div>
 </div>
 
 <div class="kpi-grid">
   <div class="kpi-card">
-    <div class="kpi-label">Machines</div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="kpi-label">Machines</span>
+      <svg width="48" height="18" viewBox="0 0 48 18" aria-hidden="true"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="0,14 12,10 24,12 36,6 48,4"/></svg>
+    </div>
     <div class="kpi-value">{{ kpis.total_machines }}</div>
-    <div class="kpi-sub">Source: MySQL <code>machines</code></div>
   </div>
+
   <div class="kpi-card">
-    <div class="kpi-label">Open alerts</div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="kpi-label">Open alerts</span>
+      <svg width="48" height="18" viewBox="0 0 48 18" aria-hidden="true"><polyline fill="none" stroke="var(--warn)" stroke-width="2" points="0,6 12,12 24,8 36,14 48,9"/></svg>
+    </div>
     <div class="kpi-value">{{ kpis.open_alerts }}</div>
-    <div class="kpi-sub">Source: MySQL <code>alerts</code></div>
   </div>
+
   <div class="kpi-card">
-    <div class="kpi-label">Active jobs</div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="kpi-label">SLA breaches</span>
+      <svg width="48" height="18" viewBox="0 0 48 18" aria-hidden="true"><polyline fill="none" stroke="var(--danger)" stroke-width="2" points="0,15 16,13 32,9 48,5"/></svg>
+    </div>
+    <div class="kpi-value" style="color: {% if kpis.sla_breaches > 0 %}var(--danger){% else %}var(--ok){% endif %};">{{ kpis.sla_breaches }}</div>
+  </div>
+
+  <div class="kpi-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="kpi-label">Active jobs</span>
+      <svg width="48" height="18" viewBox="0 0 48 18" aria-hidden="true"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="0,12 16,8 32,10 48,6"/></svg>
+    </div>
     <div class="kpi-value">{{ kpis.active_jobs }}</div>
-    <div class="kpi-sub">Source: MySQL <code>maintenance_schedule</code></div>
   </div>
+
   <div class="kpi-card">
-    <div class="kpi-label">Free technicians</div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="kpi-label">Free technicians</span>
+      <svg width="48" height="18" viewBox="0 0 48 18" aria-hidden="true"><polyline fill="none" stroke="var(--ok)" stroke-width="2" points="0,8 16,6 32,10 48,4"/></svg>
+    </div>
     <div class="kpi-value">{{ kpis.free_techs }}</div>
-    <div class="kpi-sub">Source: MySQL <code>users</code></div>
   </div>
+
   <div class="kpi-card">
-    <div class="kpi-label">Unread alerts</div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="kpi-label">Unread alerts</span>
+      <svg width="48" height="18" viewBox="0 0 48 18" aria-hidden="true"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="0,12 24,8 48,10"/></svg>
+    </div>
     <div class="kpi-value">{{ kpis.unread_notifs }}</div>
-    <div class="kpi-sub">Source: MySQL <code>v_my_notifications</code></div>
   </div>
 </div>
 
 <div class="card">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.5rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+    <div>
+      <h2 class="card-title" style="margin:0;">Fleet Risk Heat Map</h2>
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <span class="badge badge-ok">Low risk</span>
+      <span class="badge badge-warn">Elevated</span>
+      <span class="badge badge-high">High risk (&ge; threshold)</span>
+    </div>
+  </div>
+  <div class="heatmap-grid">
+    {% for m in heatmap %}
+      <a href="/machines/{{ m.machine_id }}"
+         class="heat-tile {{ m.level }}"
+         title="Machine #{{ m.machine_id }} ({{ m.model }}) | Risk: {{ m.risk_score | fmt_pct }} | Threshold: {{ m.threshold | fmt_pct }}">
+        <span>#{{ m.machine_id }}</span>
+        <span style="font-size:0.66rem; opacity:0.85;">{{ m.risk_score | fmt_pct }}</span>
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
     <h2 class="card-title" style="margin:0;">Live open alerts</h2>
     <a href="/alerts" class="btn btn-secondary btn-sm">View all alerts</a>
   </div>
-  <div hx-get="/supervisor/alert-feed" hx-trigger="every 10s" hx-swap="innerHTML">
+  <div hx-get="/supervisor/alert-feed" hx-trigger="every 10s" hx-swap="innerHTML" hx-indicator="#feedSkeleton">
+    <div id="feedSkeleton" class="htmx-indicator" style="margin-bottom:8px;">
+      <div class="skeleton" style="width:100%;"></div>
+    </div>
     {% include "partials/live_alerts.html" %}
   </div>
-  <div class="source-label">Source: MySQL view <code>v_open_alerts</code> (auto-refreshes every 10 s)</div>
 </div>
 
 <div class="card">
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
     <h2 class="card-title" style="margin:0;">Fleet risk status</h2>
-    <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
       <a href="/supervisor?sort=risk&order={{ 'asc' if sort == 'risk' and order == 'desc' else 'desc' }}" class="btn btn-secondary btn-sm">Sort: Risk</a>
       <a href="/supervisor?sort=open_alerts&order={{ 'asc' if sort == 'open_alerts' and order == 'desc' else 'desc' }}" class="btn btn-secondary btn-sm">Sort: Open alerts</a>
       <a href="/supervisor?sort=machine&order={{ 'desc' if sort == 'machine' and order == 'asc' else 'asc' }}" class="btn btn-secondary btn-sm">Sort: Machine #</a>
@@ -76,18 +123,19 @@
       <tbody>
         {% for row in fleet %}
         <tr>
-          <td><a href="/machines/{{ row.machine_id }}"><strong>#{{ row.machine_id }}</strong></a></td>
+          <td><a href="/machines/{{ row.machine_id }}"><strong class="mono">#{{ row.machine_id }}</strong></a></td>
           <td>{{ row.model }}</td>
-          <td>{{ row.age }} yr</td>
+          <td class="mono">{{ row.age }} yr</td>
           <td>
             <div class="risk-bar-wrap">
               <div class="risk-bar">
                 <div class="risk-bar-fill {% if row.flagged %}high{% endif %}" style="width: {{ (row.risk_score * 100) | round }}%;"></div>
+                <div class="risk-thresh-mark" style="left: {{ (row.threshold * 100) | round }}%;" title="Threshold {{ row.threshold | fmt_pct }}"></div>
               </div>
-              <span>{{ row.risk_score | fmt_pct }}</span>
+              <span class="mono">{{ row.risk_score | fmt_pct }}</span>
             </div>
           </td>
-          <td>{{ row.threshold | fmt_pct }}</td>
+          <td class="mono">{{ row.threshold | fmt_pct }}</td>
           <td>
             {% if row.flagged %}
               <span class="badge badge-high">High risk</span>
@@ -95,13 +143,12 @@
               <span class="badge badge-ok">Normal</span>
             {% endif %}
           </td>
-          <td>{{ row.open_alerts }}</td>
-          <td>{{ row.last_maintenance | fmt_dt }}</td>
+          <td class="mono">{{ row.open_alerts }}</td>
+          <td class="mono">{{ row.last_maintenance | fmt_dt }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  <div class="source-label">Source: MySQL view <code>v_machine_overview</code> joined with MongoDB <code>predictions</code></div>
 </div>
 {% endblock %}

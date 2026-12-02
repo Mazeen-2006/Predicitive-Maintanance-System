@@ -3,9 +3,9 @@
 <div class="page-header">
   <div>
     <h1>Alert #{{ alert.alert_id }} — Machine #{{ alert.machine_id }}</h1>
-    <p class="muted" style="margin:0;">{{ alert.model }} · Age {{ alert.age }} yr · Created {{ alert.created_at | fmt_dt }}</p>
   </div>
   <div style="display:flex; gap:0.5rem;">
+    <a href="/alerts/{{ alert.alert_id }}/trace" class="btn btn-primary btn-sm">Alert trace</a>
     <a href="/machines/{{ alert.machine_id }}" class="btn btn-secondary btn-sm">View machine</a>
     <a href="/alerts" class="btn btn-secondary btn-sm">All alerts</a>
   </div>
@@ -55,7 +55,6 @@
       </form>
     </div>
     {% endif %}
-    <div class="source-label">Source: MySQL tables <code>alerts</code>, <code>maintenance_schedule</code>; procedure <code>book_maintenance</code></div>
   </div>
 
   <div class="card">
@@ -67,7 +66,6 @@
         <canvas id="alertShapChart"></canvas>
       </div>
     {% endif %}
-    <div class="source-label">Source: MongoDB collection <code>predictions</code></div>
   </div>
 </div>
 
@@ -99,7 +97,6 @@
       </table>
     </div>
   {% endif %}
-  <div class="source-label">Source: MySQL table <code>alert_audit</code></div>
 </div>
 {% endblock %}
 

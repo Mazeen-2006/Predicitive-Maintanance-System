@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% set page_title = "Page not found" %}
 {% block content %}
-<div class="card" style="max-width:520px; margin:2rem auto;">
-  <h1 class="card-title">404 — Not found</h1>
+<div class="card empty-state" style="max-width:480px; margin:2rem auto;">
+  <i data-lucide="search-x" style="width:36px;height:36px;color:var(--warn);"></i>
+  <h1 class="card-title" style="margin:0;">404 — Not found</h1>
   <p class="muted">{{ detail | default("The page or record you requested could not be found.") }}</p>
-  <a href="/" class="btn btn-primary">Go to my home page</a>
+  <a href="/" class="btn btn-primary" style="margin-top:8px;">Go to my home page</a>
 </div>
 {% endblock %}

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% set page_title = "Something went wrong" %}
 {% block content %}
-<div class="card" style="max-width:520px; margin:2rem auto;">
-  <h1 class="card-title">500 — Server error</h1>
-  <p class="muted">An unexpected error occurred while processing your request. Please try again.</p>
-  <a href="/" class="btn btn-primary">Return home</a>
+<div class="card empty-state" style="max-width:480px; margin:2rem auto;">
+  <i data-lucide="server-crash" style="width:36px;height:36px;color:var(--danger);"></i>
+  <h1 class="card-title" style="margin:0;">500 — Server error</h1>
+  <p class="muted">An unexpected error occurred while processing your request.</p>
+  <a href="/" class="btn btn-primary" style="margin-top:8px;">Return home</a>
 </div>
 {% endblock %}

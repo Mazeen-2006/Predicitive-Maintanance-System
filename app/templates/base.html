@@ -3,66 +3,174 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0F766E">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
   <title>{{ page_title | default("Predictive Maintenance") }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="https://unpkg.com/htmx.org@2.0.3/dist/htmx.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <script src="/static/js/app.js" defer></script>
   <script src="/static/js/charts.js" defer></script>
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span>PdM Portal</span>
+<body class="{% if not user or user.role != 'supervisor' %}no-sidebar{% endif %}">
+  <div class="app-shell">
+    {% if user and user.role == 'supervisor' %}
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeMobileSidebar()"></div>
+    <aside id="appSidebar" class="sidebar" aria-label="Supervisor navigation">
+      <a class="sidebar-brand" href="/supervisor">
+        <span class="brand-mark"><i data-lucide="activity" style="width:16px;height:16px;"></i></span>
+        <span class="brand-text">PdM Console</span>
       </a>
-      {% if user %}
-      <div class="topbar-actions">
-        <span class="user-pill">{{ user.username }} · {{ user.role }}</span>
-        <div hx-get="/notifications/badge" hx-trigger="load, every 15s" hx-swap="innerHTML">
-          <a class="bell-link" href="/notifications" aria-label="Notifications">
-            <span aria-hidden="true">&#128276;</span>
+      <nav class="sidebar-nav">
+        <div class="nav-group-title">Operations</div>
+        <a href="/supervisor" class="nav-item {% if request.url.path == '/supervisor' %}active{% endif %}">
+          <i data-lucide="layout-dashboard"></i><span class="nav-label">Overview</span>
+        </a>
+        <a href="/machines" class="nav-item {% if request.url.path.startswith('/machines') %}active{% endif %}">
+          <i data-lucide="cpu"></i><span class="nav-label">Machines</span>
+        </a>
+        <a href="/alerts" class="nav-item {% if request.url.path.startswith('/alerts') %}active{% endif %}">
+          <i data-lucide="alert-triangle"></i><span class="nav-label">Alerts</span>
+        </a>
+        <a href="/allocation" class="nav-item {% if request.url.path == '/allocation' %}active{% endif %}">
+          <i data-lucide="git-branch"></i><span class="nav-label">Allocation</span>
+        </a>
+        <a href="/schedule" class="nav-item {% if request.url.path == '/schedule' %}active{% endif %}">
+          <i data-lucide="calendar"></i><span class="nav-label">Schedule</span>
+        </a>
+
+        <div class="nav-group-title">People &amp; Stock</div>
+        <a href="/technicians" class="nav-item {% if request.url.path == '/technicians' %}active{% endif %}">
+          <i data-lucide="users"></i><span class="nav-label">Technicians</span>
+        </a>
+        <a href="/inventory" class="nav-item {% if request.url.path == '/inventory' %}active{% endif %}">
+          <i data-lucide="package"></i><span class="nav-label">Inventory</span>
+        </a>
+        <a href="/inventory/ledger" class="nav-item {% if request.url.path == '/inventory/ledger' %}active{% endif %}">
+          <i data-lucide="arrow-left-right"></i><span class="nav-label">Stock Ledger</span>
+        </a>
+
+        <div class="nav-group-title">Insight</div>
+        <a href="/analytics" class="nav-item {% if request.url.path == '/analytics' %}active{% endif %}">
+          <i data-lucide="bar-chart-3"></i><span class="nav-label">Analytics</span>
+        </a>
+        <a href="/cost" class="nav-item {% if request.url.path == '/cost' %}active{% endif %}">
+          <i data-lucide="dollar-sign"></i><span class="nav-label">Cost Impact</span>
+        </a>
+        <a href="/sla" class="nav-item {% if request.url.path == '/sla' %}active{% endif %}">
+          <i data-lucide="timer"></i><span class="nav-label">SLA Tracking</span>
+        </a>
+        <a href="/reports/daily" class="nav-item {% if request.url.path == '/reports/daily' %}active{% endif %}">
+          <i data-lucide="file-text"></i><span class="nav-label">Daily Report</span>
+        </a>
+        <a href="/models" class="nav-item {% if request.url.path == '/models' %}active{% endif %}">
+          <i data-lucide="brain"></i><span class="nav-label">Models</span>
+        </a>
+
+        <div class="nav-group-title">System</div>
+        <a href="/audit" class="nav-item {% if request.url.path == '/audit' %}active{% endif %}">
+          <i data-lucide="clipboard-list"></i><span class="nav-label">Audit</span>
+        </a>
+        <a href="/lab" class="nav-item {% if request.url.path == '/lab' %}active{% endif %}">
+          <i data-lucide="flask-conical"></i><span class="nav-label">DB Lab</span>
+        </a>
+        <a href="/system" class="nav-item {% if request.url.path == '/system' %}active{% endif %}">
+          <i data-lucide="server"></i><span class="nav-label">System</span>
+        </a>
+      </nav>
+    </aside>
+    {% endif %}
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          {% if user and user.role == 'supervisor' %}
+          <button type="button" class="icon-btn" onclick="toggleSidebar()" aria-label="Toggle navigation menu">
+            <i data-lucide="menu"></i>
+          </button>
+          <div class="search-wrap">
+            <i data-lucide="search" class="search-icon"></i>
+            <input id="globalSearchInput"
+                   name="q"
+                   type="text"
+                   class="search-input"
+                   placeholder="Search machines, alerts, notes (/)"
+                   autocomplete="off"
+                   hx-get="/search"
+                   hx-trigger="keyup changed delay:300ms"
+                   hx-target="#searchResults"
+                   aria-label="Global search">
+            <div id="searchResults"></div>
+          </div>
+          {% else %}
+          <a href="/" style="display:flex; align-items:center; gap:8px; font-weight:700; color:var(--text); text-decoration:none;">
+            <span class="brand-mark"><i data-lucide="activity" style="width:16px;height:16px;"></i></span>
+            <span>PdM Portal</span>
           </a>
+          {% endif %}
+          {% if as_of %}
+            <span class="as-of-pill">Data as of {{ as_of }}</span>
+          {% endif %}
         </div>
-        <form method="post" action="/logout" style="margin:0;">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn btn-secondary btn-sm">Log out</button>
-        </form>
+
+        <div class="topbar-right">
+          <button id="themeToggleBtn" type="button" class="icon-btn" onclick="toggleTheme()" aria-label="Toggle theme">
+            <i data-lucide="moon"></i>
+          </button>
+          {% if user %}
+            <div hx-get="/notifications/badge" hx-trigger="load, every 15s" hx-swap="innerHTML">
+              <a class="bell-link" href="/notifications" aria-label="Notifications">
+                <i data-lucide="bell"></i>
+              </a>
+            </div>
+            <span class="user-pill">{{ user.username }} · {{ user.role }}</span>
+            <form method="post" action="/logout" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn btn-secondary btn-sm">Log out</button>
+            </form>
+          {% endif %}
+        </div>
+      </header>
+
+      {% if flashes %}
+      <div class="toast-stack" aria-live="polite" aria-atomic="true">
+        {% for f in flashes %}
+          <div class="toast toast-{{ f.category }}" role="status">
+            <span>{{ f.message }}</span>
+            <button type="button" class="icon-btn" style="width:26px;height:26px;border:none;background:transparent;" onclick="this.parentElement.remove()" aria-label="Dismiss">
+              <i data-lucide="x" style="width:14px;height:14px;"></i>
+            </button>
+          </div>
+        {% endfor %}
       </div>
       {% endif %}
-    </div>
-    {% if user and user.role == 'supervisor' %}
-    <nav class="subnav" aria-label="Supervisor navigation">
-      <div class="subnav-inner">
-        <a href="/supervisor" class="{% if request.url.path == '/supervisor' %}active{% endif %}">Overview</a>
-        <a href="/machines" class="{% if request.url.path.startswith('/machines') %}active{% endif %}">Machines</a>
-        <a href="/alerts" class="{% if request.url.path.startswith('/alerts') %}active{% endif %}">Alerts</a>
-        <a href="/allocation" class="{% if request.url.path == '/allocation' %}active{% endif %}">Allocation</a>
-        <a href="/schedule" class="{% if request.url.path == '/schedule' %}active{% endif %}">Schedule</a>
-        <a href="/technicians" class="{% if request.url.path == '/technicians' %}active{% endif %}">Technicians</a>
-        <a href="/inventory" class="{% if request.url.path == '/inventory' %}active{% endif %}">Inventory</a>
-        <a href="/analytics" class="{% if request.url.path == '/analytics' %}active{% endif %}">Analytics</a>
-        <a href="/models" class="{% if request.url.path == '/models' %}active{% endif %}">Models</a>
-        <a href="/audit" class="{% if request.url.path == '/audit' %}active{% endif %}">Audit</a>
-        <a href="/system" class="{% if request.url.path == '/system' %}active{% endif %}">System</a>
-      </div>
-    </nav>
-    {% endif %}
-  </header>
 
-  <main class="container {% if user and user.role == 'technician' %}has-bottom-nav{% endif %}">
-    {% for f in flashes %}
-      <div class="flash flash-{{ f.category }}" role="status">{{ f.message }}</div>
-    {% endfor %}
-    {% block content %}{% endblock %}
-  </main>
+      <main class="container {% if user and user.role == 'technician' %}has-bottom-nav{% endif %}">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
 
   {% if user and user.role == 'technician' %}
   <nav class="bottom-nav" aria-label="Technician navigation">
-    <a href="/tech" class="{% if request.url.path == '/tech' or request.url.path.startswith('/tech/jobs') %}active{% endif %}">My Jobs</a>
-    <a href="/tech/history" class="{% if request.url.path == '/tech/history' %}active{% endif %}">History</a>
-    <a href="/notifications" class="{% if request.url.path == '/notifications' %}active{% endif %}">Alerts</a>
-    <a href="/tech/profile" class="{% if request.url.path == '/tech/profile' %}active{% endif %}">Profile</a>
+    <a href="/tech" class="{% if request.url.path == '/tech' or request.url.path.startswith('/tech/jobs') %}active{% endif %}">
+      <i data-lucide="wrench"></i><span>Jobs</span>
+    </a>
+    <a href="/tech/history" class="{% if request.url.path == '/tech/history' %}active{% endif %}">
+      <i data-lucide="history"></i><span>History</span>
+    </a>
+    <a href="/notifications" class="{% if request.url.path == '/notifications' %}active{% endif %}">
+      <i data-lucide="bell"></i><span>Alerts</span>
+      <span hx-get="/notifications/badge?mode=tab" hx-trigger="load, every 15s" hx-swap="outerHTML"></span>
+    </a>
+    <a href="/tech/profile" class="{% if request.url.path == '/tech/profile' %}active{% endif %}">
+      <i data-lucide="user"></i><span>Profile</span>
+    </a>
   </nav>
   {% endif %}
 

@@ -25,10 +25,14 @@ def tech_jobs(request: Request):
         with conn.cursor() as cur:
             cur.execute(sql_queries.GET_TECH_ACTIVE_JOBS)
             jobs = cur.fetchall()
+    with service_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql_queries.GET_TECH_PROFILE, (user["username"],))
+            profile = cur.fetchone()
     return templates.TemplateResponse(
         request,
         "technician/jobs.html",
-        base_context(request, jobs=jobs, page_title="My jobs"),
+        base_context(request, jobs=jobs, profile=profile, page_title="My jobs"),
     )
 
 
@@ -66,6 +70,31 @@ def tech_job_detail(request: Request, schedule_id: int):
             history=history,
             outcomes=VALID_OUTCOMES,
             page_title=f"Job #{job['schedule_id']} — Machine {job['machine_id']}",
+        ),
+    )
+
+
+@router.get("/jobs/{schedule_id}/print")
+def tech_job_print(request: Request, schedule_id: int):
+    user = require_role(request, "technician")
+    with technician_conn(user["username"]) as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql_queries.GET_TECH_JOB_DETAIL, (schedule_id,))
+            job = cur.fetchone()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found or not assigned to you.")
+    explanation = mongo_queries.get_prediction_explanation(
+        job["mongo_prediction_id"], positive_only=True, limit=5
+    )
+    return templates.TemplateResponse(
+        request,
+        "technician/job_print.html",
+        base_context(
+            request,
+            job=job,
+            explanation=explanation,
+            outcomes=VALID_OUTCOMES,
+            page_title=f"Work Order #{job['schedule_id']}",
         ),
     )
 

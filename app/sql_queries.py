@@ -100,7 +100,8 @@ GET_SUPERVISOR_KPIS = """
       (SELECT COUNT(*) FROM alerts WHERE status <> 'resolved') AS open_alerts,
       (SELECT COUNT(*) FROM maintenance_schedule WHERE status IN ('scheduled', 'in_progress')) AS active_jobs,
       (SELECT COUNT(*) FROM users WHERE role = 'technician' AND availability_status = 'free') AS free_techs,
-      (SELECT COUNT(*) FROM v_my_notifications WHERE read_at IS NULL) AS unread_notifs
+      (SELECT COUNT(*) FROM v_my_notifications WHERE read_at IS NULL) AS unread_notifs,
+      (SELECT COUNT(*) FROM v_alert_sla WHERE sla_breached = 1 AND status <> 'resolved') AS sla_breaches
 """
 
 GET_MACHINE_OVERVIEW_ALL = """
@@ -325,4 +326,286 @@ ANALYTICS_A6_LOW_STOCK = """
     JOIN components c ON c.component_id = s.component_id
     WHERE s.quantity_available <= s.reorder_level
     ORDER BY s.quantity_available ASC, s.component_id
+"""
+
+
+# ===========================================================================
+# V2 Phase 2 Additions (F3 Stock Ledger, F4 Technician Management)
+# ===========================================================================
+
+GET_ALL_COMPONENTS = """
+    SELECT component_id, component_name
+    FROM components
+    ORDER BY component_id
+"""
+
+GET_TECH_SKILL_PAIRS = """
+    SELECT technician_id, component_id
+    FROM technician_skills
+"""
+
+CALL_SET_TECHNICIAN_SHIFT = "CALL set_technician_shift(%s, %s)"
+CALL_SET_TECHNICIAN_SKILL = "CALL set_technician_skill(%s, %s, %s)"
+
+GET_STOCK_LEDGER_FILTERED = """
+    SELECT movement_id, component_id, change_qty, qty_after, reason, moved_at, moved_by
+    FROM v_stock_ledger
+    WHERE (%s = '' OR component_id = %s)
+      AND (%s = '' OR reason = %s)
+    ORDER BY moved_at DESC, movement_id DESC
+    LIMIT 200
+"""
+
+GET_STOCK_CONSUMED_BY_COMP = """
+    SELECT component_id, COALESCE(SUM(ABS(change_qty)), 0) AS consumed_qty
+    FROM v_stock_ledger
+    WHERE reason = 'consumed'
+    GROUP BY component_id
+    ORDER BY component_id
+"""
+
+
+# ===========================================================================
+# V2 Phase 3 Additions (F1 Cost, F2 SLA, F6 Trace, F8 Analytics Upgrades)
+# ===========================================================================
+
+# --- F1: Cost Impact (/cost) ---
+GET_COST_KPIS = """
+    SELECT
+      COALESCE(SUM(cost_avoided), 0) AS total_avoided,
+      COALESCE(SUM(cost_wasted), 0) AS total_wasted,
+      COALESCE(SUM(cost_avoided) - SUM(cost_wasted), 0) AS net_saving,
+      COUNT(*) AS total_jobs,
+      ROUND(100.0 * SUM(CASE WHEN outcome = 'fault_confirmed' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS fault_pct
+    FROM v_cost_impact
+"""
+
+GET_COST_BY_MODEL = """
+    SELECT machine_model,
+           COUNT(*) AS jobs,
+           SUM(CASE WHEN outcome = 'fault_confirmed' THEN 1 ELSE 0 END) AS faults_confirmed,
+           COALESCE(SUM(cost_avoided), 0) AS cost_avoided,
+           COALESCE(SUM(cost_wasted), 0) AS cost_wasted,
+           COALESCE(SUM(cost_avoided) - SUM(cost_wasted), 0) AS net_saving
+    FROM v_cost_impact
+    GROUP BY machine_model
+    ORDER BY machine_model
+"""
+
+GET_COST_CUMULATIVE_SERIES = """
+    WITH daily AS (
+      SELECT DATE(completed_at) AS day,
+             SUM(cost_avoided) - SUM(cost_wasted) AS daily_net
+      FROM v_cost_impact
+      WHERE completed_at IS NOT NULL
+      GROUP BY DATE(completed_at)
+    )
+    SELECT day,
+           daily_net,
+           SUM(daily_net) OVER (ORDER BY day) AS cumulative_net
+    FROM daily
+    ORDER BY day ASC
+"""
+
+GET_DAILY_KPI_ROWS = """
+    SELECT kpi_date, alerts_raised, jobs_completed, faults_confirmed, false_alarms,
+           cost_avoided, cost_wasted, refreshed_at
+    FROM daily_kpi
+    ORDER BY kpi_date DESC
+    LIMIT 30
+"""
+
+CALL_REFRESH_DAILY_KPI = "CALL refresh_daily_kpi()"
+
+# --- F2: SLA Tracking (/sla) ---
+GET_SLA_SUMMARY = """
+    SELECT
+      COUNT(*) AS total_alerts,
+      SUM(CASE WHEN sla_breached = 0 THEN 1 ELSE 0 END) AS compliant_alerts,
+      ROUND(100.0 * SUM(CASE WHEN sla_breached = 0 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS compliance_pct,
+      SUM(CASE WHEN sla_breached = 1 THEN 1 ELSE 0 END) AS breached_count,
+      SUM(CASE WHEN status <> 'resolved' AND sla_breached = 0 AND elapsed_minutes >= 0.75 * sla_target_minutes THEN 1 ELSE 0 END) AS at_risk_count
+    FROM v_alert_sla
+"""
+
+GET_SLA_BREACHED_ALERTS = """
+    SELECT alert_id, machine_id, status, risk_score, created_at, completed_at,
+           sla_target_minutes, elapsed_minutes
+    FROM v_alert_sla
+    WHERE sla_breached = 1
+    ORDER BY elapsed_minutes DESC, alert_id DESC
+    LIMIT 100
+"""
+
+GET_SLA_AVG_BY_RISK_CLASS = """
+    SELECT
+      CASE WHEN risk_score >= 0.80 THEN 'High risk (>= 80%)' ELSE 'Standard (< 80%)' END AS risk_class,
+      COUNT(*) AS total_alerts,
+      SUM(CASE WHEN completed_at IS NOT NULL THEN 1 ELSE 0 END) AS resolved_alerts,
+      ROUND(AVG(CASE WHEN completed_at IS NOT NULL THEN elapsed_minutes / 60.0 END), 2) AS avg_resolve_hours,
+      ROUND(MAX(sla_target_minutes) / 60.0, 0) AS target_hours
+    FROM v_alert_sla
+    GROUP BY CASE WHEN risk_score >= 0.80 THEN 'High risk (>= 80%)' ELSE 'Standard (< 80%)' END
+    ORDER BY target_hours ASC
+"""
+
+# --- F6: Alert Trace (/alerts/{id}/trace) ---
+GET_TRACE_SCHEDULE_BY_ALERT = """
+    SELECT ms.schedule_id, ms.technician_id, u.username AS technician_name,
+           ms.part_id, ms.scheduled_start, ms.status, ms.started_at,
+           ms.completed_at, ms.outcome, ms.notes
+    FROM maintenance_schedule ms
+    JOIN users u ON u.user_id = ms.technician_id
+    WHERE ms.alert_id = %s
+    LIMIT 1
+"""
+
+GET_TRACE_NOTIFICATIONS = """
+    SELECT n.notification_id, u.username AS recipient, n.kind, n.message, n.created_at, n.read_at
+    FROM notifications n
+    JOIN users u ON u.user_id = n.user_id
+    WHERE n.alert_id = %s
+    ORDER BY n.created_at ASC
+"""
+
+GET_TRACE_STOCK_MOVEMENTS = """
+    SELECT movement_id, component_id, change_qty, qty_after, reason, moved_at, moved_by
+    FROM v_stock_ledger
+    WHERE component_id = %s
+    ORDER BY moved_at DESC
+    LIMIT 10
+"""
+
+GET_TRACE_MAINT_LOG = """
+    SELECT maintenance_id, machine_id, component_id, event_time, maintenance_type, is_failure
+    FROM maintenance_log
+    WHERE machine_id = %s AND (%s IS NULL OR component_id = %s)
+    ORDER BY event_time DESC
+    LIMIT 5
+"""
+
+# --- F8: Analytics Upgrades (A7, A8, A9) ---
+ANALYTICS_A7_ROLLING_ALERTS = """
+    WITH daily_alerts AS (
+      SELECT DATE(created_at) AS day, COUNT(*) AS cnt
+      FROM alerts
+      GROUP BY DATE(created_at)
+    )
+    SELECT day,
+           cnt,
+           ROUND(AVG(cnt) OVER (ORDER BY day ROWS 6 PRECEDING), 2) AS rolling_7d_avg
+    FROM daily_alerts
+    ORDER BY day ASC
+"""
+
+ANALYTICS_A8_TECH_RANKING = """
+    WITH tech_stats AS (
+      SELECT u.username,
+             COUNT(CASE WHEN ms.status = 'completed' THEN 1 END) AS completed_jobs,
+             ROUND(
+               100.0 * SUM(CASE WHEN ms.status = 'completed' AND ms.outcome = 'fault_confirmed' THEN 1 ELSE 0 END)
+               / NULLIF(COUNT(CASE WHEN ms.status = 'completed' THEN 1 END), 0),
+               1
+             ) AS fault_rate
+      FROM users u
+      LEFT JOIN maintenance_schedule ms ON ms.technician_id = u.user_id
+      WHERE u.role = 'technician'
+      GROUP BY u.user_id, u.username
+    )
+    SELECT username,
+           completed_jobs,
+           COALESCE(fault_rate, 0) AS fault_rate,
+           RANK() OVER (ORDER BY completed_jobs DESC, COALESCE(fault_rate, 0) DESC) AS tech_rank
+    FROM tech_stats
+    ORDER BY tech_rank ASC, username ASC
+"""
+
+ANALYTICS_A9_MONTHLY_COST_CTE = """
+    WITH monthly AS (
+      SELECT DATE_FORMAT(completed_at, '%%Y-%%m') AS month_key,
+             COUNT(*) AS jobs,
+             SUM(cost_avoided) AS cost_avoided,
+             SUM(cost_wasted) AS cost_wasted
+      FROM v_cost_impact
+      WHERE completed_at IS NOT NULL
+      GROUP BY DATE_FORMAT(completed_at, '%%Y-%%m')
+    )
+    SELECT month_key,
+           jobs,
+           cost_avoided,
+           cost_wasted,
+           (cost_avoided - cost_wasted) AS net_saving
+    FROM monthly
+    ORDER BY month_key ASC
+"""
+
+
+# ===========================================================================
+# V2 Phase 4 Additions (F5 Search, F9 Reports/Export, F10 Calendar)
+# ===========================================================================
+
+SEARCH_MACHINES = """
+    SELECT machine_id, model, age
+    FROM machines
+    WHERE CAST(machine_id AS CHAR) LIKE %s OR model LIKE %s
+    ORDER BY machine_id
+    LIMIT 6
+"""
+
+SEARCH_ALERTS = """
+    SELECT a.alert_id, a.machine_id, a.likely_component_id, a.status, a.risk_score
+    FROM alerts a
+    WHERE CAST(a.alert_id AS CHAR) LIKE %s
+       OR CAST(a.machine_id AS CHAR) LIKE %s
+       OR COALESCE(a.likely_component_id, '') LIKE %s
+    ORDER BY a.created_at DESC
+    LIMIT 6
+"""
+
+SEARCH_JOB_NOTES_FT = """
+    SELECT ms.schedule_id, ms.alert_id, a.machine_id, u.username AS technician, ms.notes
+    FROM maintenance_schedule ms
+    JOIN alerts a ON a.alert_id = ms.alert_id
+    JOIN users u ON u.user_id = ms.technician_id
+    WHERE ms.notes IS NOT NULL
+      AND MATCH(ms.notes) AGAINST (%s IN NATURAL LANGUAGE MODE)
+    LIMIT 6
+"""
+
+GET_COST_EXPORT_ROWS = """
+    SELECT schedule_id, alert_id, machine_id, machine_model, completed_at, outcome, cost_avoided, cost_wasted
+    FROM v_cost_impact
+    ORDER BY completed_at DESC
+"""
+
+GET_LATEST_SCHEDULE_DATE = """
+    SELECT DATE(MAX(scheduled_start)) AS latest_day
+    FROM maintenance_schedule
+"""
+
+GET_SCHEDULE_WEEK = """
+    SELECT ms.schedule_id, ms.alert_id, ms.technician_id, u.username AS technician,
+           a.machine_id, a.likely_component_id AS component,
+           ms.scheduled_start, ms.status
+    FROM maintenance_schedule ms
+    JOIN users u ON u.user_id = ms.technician_id
+    JOIN alerts a ON a.alert_id = ms.alert_id
+    WHERE ms.scheduled_start >= %s AND ms.scheduled_start < %s
+    ORDER BY ms.scheduled_start ASC
+"""
+
+GET_DAILY_REPORT_KPI = """
+    SELECT kpi_date, alerts_raised, jobs_completed, faults_confirmed, false_alarms,
+           cost_avoided, cost_wasted, refreshed_at
+    FROM daily_kpi
+    ORDER BY kpi_date DESC
+    LIMIT 1
+"""
+
+GET_DAILY_REPORT_TOP_ALERTS = """
+    SELECT a.alert_id, a.machine_id, m.model, a.risk_score, a.likely_component_id, a.status, a.created_at
+    FROM alerts a
+    JOIN machines m ON m.machine_id = a.machine_id
+    ORDER BY a.risk_score DESC, a.created_at DESC
+    LIMIT 15
 """

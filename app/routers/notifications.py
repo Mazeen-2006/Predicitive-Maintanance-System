@@ -47,7 +47,7 @@ def notifications_page(request: Request):
 
 
 @router.get("/notifications/badge", response_class=HTMLResponse)
-def notifications_badge(request: Request):
+def notifications_badge(request: Request, mode: str = "bell"):
     user = get_current_user(request)
     if not user:
         return HTMLResponse("")
@@ -56,6 +56,8 @@ def notifications_badge(request: Request):
             cur.execute(sql_queries.COUNT_MY_UNREAD_NOTIFICATIONS)
             row = cur.fetchone()
     unread = int(row["unread_count"]) if row else 0
+    if mode == "tab":
+        return HTMLResponse(f'<span class="tab-badge">{unread}</span>' if unread > 0 else "")
     return templates.TemplateResponse(
         request,
         "partials/notif_badge.html",
